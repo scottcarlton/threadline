@@ -54,7 +54,7 @@ killed halfway does not block the next one on a taken slug.
 
 Threadline has no password login. The suite signs in the way a person does:
 the real login UI, `signInWithOtp`, and the six-digit code read out of the
-local mail catcher (Mailpit, on 54324, still called `inbucket` in
+local mail catcher (Mailpit, on 54324, `[local_smtp]` in
 `supabase/config.toml`). See the comment at the top of `tests/e2e/setup/auth.ts`
 for why it is not done by injecting cookies.
 
