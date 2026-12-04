@@ -147,7 +147,9 @@ function createConversationStore() {
 	const title = writable<string | null>(null);
 
 	/**
-	 * Pick up the title the server generates after the first exchange.
+	 * Pick up the title the server generates. It runs after the first successful
+	 * answer, which is not always the first exchange: a thread whose first turn
+	 * failed gets its title on the next one.
 	 *
 	 * Generation is fire and forget on the server so it never delays the
 	 * answer, which means it is usually but not always finished by the time the
@@ -186,7 +188,7 @@ function createConversationStore() {
 			// database and ignores anything sent here, so only the very first
 			// message of a new thread needs to carry it.
 			const activeId = get(conversationId);
-			const wasNewConversation = !activeId;
+			const wasUntitled = !get(title);
 			const history = activeId
 				? []
 				: get(messages)
@@ -224,11 +226,14 @@ function createConversationStore() {
 				const assistantMessage: Message = {
 					...answerRefs(data),
 					role: 'assistant',
-					content: data.response ?? "Sorry, I couldn't process that request.",
+					// A failed turn answers with { error } and no response; show what
+					// the server said rather than a generic line of our own.
+					content: data.response ?? data.error ?? "Sorry, I couldn't process that request.",
 					suggestions: data.suggestions
 				};
 				messages.update((m) => [...m, assistantMessage]);
-				if (wasNewConversation && data.conversationId) void refreshTitle(data.conversationId);
+				if (wasUntitled && data.response && data.conversationId)
+					void refreshTitle(data.conversationId);
 				if (data.actions?.length) await invalidateAfterActions(data.actions);
 				return;
 			}
@@ -279,7 +284,7 @@ function createConversationStore() {
 			});
 
 			const newId = get(conversationId);
-			if (wasNewConversation && newId) void refreshTitle(newId);
+			if (wasUntitled && newId) void refreshTitle(newId);
 
 			if (finalActions?.length) await invalidateAfterActions(finalActions);
 		} catch {

@@ -10,6 +10,7 @@ import { sanitizeConversationHistory } from '$lib/server/ai-history.js';
 import {
 	appendMessage,
 	conversationBelongsTo,
+	needsTitle,
 	createConversation,
 	loadHistory,
 	type StoredAttachment
@@ -315,7 +316,7 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 			let messageId: string | null = null;
 			if (activeConversationId) {
 				messageId = await appendMessage(activeConversationId, 'assistant', responseText, turnId);
-				if (isNewConversation) {
+				if (isNewConversation || (await needsTitle(activeConversationId))) {
 					generateTitle({
 						anthropic,
 						conversationId: activeConversationId,
@@ -409,7 +410,7 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 				null,
 				toolCallSummary(result)
 			);
-			if (isNewConversation) {
+			if (isNewConversation || (await needsTitle(activeConversationId))) {
 				generateTitle({
 					anthropic,
 					conversationId: activeConversationId,
@@ -443,7 +444,12 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 		});
 		// The raw message can carry provider internals (request ids, model
 		// names); Sentry and the audit row keep it, the user gets this.
-		return json({ error: STITCH_ERROR_MESSAGE }, { status: 500 });
+		// The conversation id rides along so a retry continues this thread, which
+		// then gets its title, instead of leaving an untitled row in recents.
+		return json(
+			{ error: STITCH_ERROR_MESSAGE, conversationId: activeConversationId },
+			{ status: 500 }
+		);
 	}
 };
 
@@ -556,7 +562,7 @@ function streamResponse(params: StreamResponseParams): Response {
 						null,
 						toolCallSummary(turn)
 					);
-					if (params.isNewConversation) {
+					if (params.isNewConversation || (await needsTitle(params.conversationId))) {
 						generateTitle({
 							anthropic,
 							conversationId: params.conversationId,
