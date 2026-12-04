@@ -683,6 +683,7 @@ export async function teardownRlsFixture(): Promise<void> {
 		.delete()
 		.or(`source_org_id.in.(${orgList}),target_org_id.in.(${orgList})`);
 	await admin.from('order_comments').delete().in('source_org_id', RLS_ORG_IDS);
+	await admin.from('account_notes').delete().in('source_org_id', RLS_ORG_IDS);
 	await admin.from('email_intakes').delete().in('organization_id', RLS_ORG_IDS);
 
 	await admin.from('organizations').delete().in('id', RLS_ORG_IDS);
