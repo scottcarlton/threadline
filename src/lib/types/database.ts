@@ -292,7 +292,6 @@ export interface Account {
 	state: string | null;
 	zip: string | null;
 	country: string;
-	notes: string | null;
 	territory_id: string | null;
 	payment_preference: string | null;
 	shipping_method: string | null;

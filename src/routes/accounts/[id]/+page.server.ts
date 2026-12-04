@@ -240,6 +240,22 @@ export const load: PageServerLoad = async ({ locals, params, depends }) => {
 		});
 	}
 
+	const [notes, noteForm] = await Promise.all([
+		loadAccountNotes(params.id, ownOrgIds),
+		superValidate(zod4(accountNoteSchema))
+	]);
+
+	for (const n of notes) {
+		const by = n.authorName ?? n.sourceOrgName;
+		activity.push({
+			type: 'note',
+			id: n.id,
+			title: 'Account note added',
+			subtitle: by ? `By ${by}` : null,
+			date: n.createdAt
+		});
+	}
+
 	activity.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
 
 	const canEditAccount = ownOrgIdSet.has(account.organization_id);
@@ -249,11 +265,6 @@ export const load: PageServerLoad = async ({ locals, params, depends }) => {
 		.select('id, name')
 		.eq('organization_id', account.organization_id)
 		.order('name', { ascending: true });
-
-	const [notes, noteForm] = await Promise.all([
-		loadAccountNotes(params.id, ownOrgIds),
-		superValidate(zod4(accountNoteSchema))
-	]);
 
 	return {
 		account,
