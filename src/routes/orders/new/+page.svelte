@@ -140,6 +140,8 @@
 		groupMeta: Record<string, GroupMeta>;
 		account_id: string | null;
 		freeform_name: string | null;
+		// Set by "Add new account" with nothing typed: the name is entered on Details.
+		new_account: boolean;
 		contact_location_id: string | null;
 		order_year: number;
 		rep_user_id: string | null;
@@ -168,6 +170,7 @@
 			groupMeta: {},
 			account_id: null,
 			freeform_name: null,
+			new_account: false,
 			contact_location_id: null,
 			order_year: new Date().getFullYear(),
 			rep_user_id: null,
@@ -325,12 +328,14 @@
 		cart.account_id ? allLocations.filter((l) => l.account_id === cart.account_id) : []
 	);
 	const isFreeform = $derived(
-		cart.account_id === null && (cart.freeform_name?.trim().length ?? 0) > 0
+		cart.account_id === null && (cart.new_account || (cart.freeform_name?.trim().length ?? 0) > 0)
 	);
 	const hasAccountChoice = $derived(cart.account_id !== null || isFreeform);
 	const needsLocationStep = $derived(account !== null && accountLocations.length >= 2);
 	const needsAccountDetailsStep = $derived(isFreeform);
 	const hasFreeformDetails = $derived((cart.freeformDetails.business_name?.trim().length ?? 0) > 0);
+	// A new account started without a typed name has no name until Details sets one.
+	const needsBusinessName = $derived(cart.new_account && !hasFreeformDetails);
 
 	// ── Steps ───────────────────────────────────────────────────────────────
 	// Brand orgs skip the 'Brand' step — their self-brand is auto-selected.
@@ -508,7 +513,7 @@
 			case 'Location':
 				return groups.every((g) => getMeta(g.brand_id, g.season_id).location_id !== null);
 			case 'Details':
-				return true;
+				return !needsBusinessName;
 			case 'Finalize':
 				return true;
 		}
@@ -911,6 +916,13 @@
 		}
 	});
 
+	// A new account started with nothing typed takes its name from Details.
+	$effect(() => {
+		if (cart.new_account) {
+			cart.freeform_name = cart.freeformDetails.business_name.trim() || null;
+		}
+	});
+
 	// Seed each group's Start/Complete Ship dates:
 	//  - Season group with presets → latest preset (last valid ship window).
 	//  - No-season group (or season without presets) → today + 30 days so the
@@ -977,6 +989,7 @@
 		accountQuery = value;
 		if (cart.account_id !== null) cart.account_id = null;
 		cart.freeform_name = null;
+		cart.new_account = false;
 		if (searchTimer) clearTimeout(searchTimer);
 		searchTimer = setTimeout(() => searchAccounts(value), 250);
 	}
@@ -989,6 +1002,7 @@
 	function pickAccount(a: Account) {
 		cart.account_id = a.id;
 		cart.freeform_name = null;
+		cart.new_account = false;
 		accountQuery = a.business_name;
 		accountFocus = false;
 		nextStep();
@@ -996,6 +1010,14 @@
 	function useFreeform() {
 		cart.account_id = null;
 		cart.freeform_name = accountQuery.trim() || null;
+		cart.new_account = false;
+		accountFocus = false;
+		nextStep();
+	}
+	function startNewAccount() {
+		cart.account_id = null;
+		cart.freeform_name = null;
+		cart.new_account = true;
 		accountFocus = false;
 		nextStep();
 	}
@@ -2147,11 +2169,25 @@
 						}}
 						onfocus={onAccountFocus}
 					/>
-					{#if accountFocus && (accountQuery.trim() || accountMatches.length > 0)}
+					{#if accountFocus}
 						<div
 							class="absolute top-full right-0 left-0 z-10 mt-1 max-h-72 overflow-auto rounded-lg border bg-background shadow-lg"
 						>
 							<ul class="divide-y">
+								{#if !accountQuery.trim()}
+									<li>
+										<button
+											type="button"
+											class="flex w-full items-center px-4 py-3 text-left text-sm font-normal text-foreground hover:bg-muted/50"
+											onclick={startNewAccount}
+										>
+											<span class="flex items-center gap-2">
+												<span aria-hidden="true">+</span>
+												<span>Add new account</span>
+											</span>
+										</button>
+									</li>
+								{/if}
 								{#each accountMatches as a (a.id)}
 									<li>
 										<button
@@ -3241,7 +3277,7 @@
 			<div
 				class="mt-8 flex flex-col items-stretch gap-4 lg:flex-row lg:items-center lg:justify-end"
 			>
-				{#if stepName === 'Details'}
+				{#if stepName === 'Details' && !needsBusinessName}
 					<button
 						type="button"
 						class="text-center text-sm underline hover:no-underline lg:text-left"
