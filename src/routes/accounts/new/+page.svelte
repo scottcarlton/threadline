@@ -34,6 +34,10 @@
 	// svelte-ignore state_referenced_locally
 	const { form, errors, enhance, submitting, validate, reset } = superForm(data.form, {
 		SPA: true,
+		// Nothing on the server to refresh: saving goes through the outbox. The
+		// default invalidateAll after a successful submit raced the goto below,
+		// which dropped the navigation and left the progress bar running.
+		invalidateAll: false,
 		validators: zod4Client(createAccountSchema),
 		validationMethod: 'onblur',
 		dataType: 'json',
