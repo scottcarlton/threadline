@@ -14,9 +14,18 @@
 		// Fires after the user confirms a successful import — the parent
 		// typically calls invalidateAll() or refetches the product list.
 		onImported: () => void;
+		/** A file dropped elsewhere, opened straight into the preview. */
+		initialFile?: File | null;
 	};
 
-	let { open = $bindable(), brandId, seasons, onOpenChange, onImported }: Props = $props();
+	let {
+		open = $bindable(),
+		brandId,
+		seasons,
+		onOpenChange,
+		onImported,
+		initialFile = null
+	}: Props = $props();
 
 	function handleComplete() {
 		onImported();
@@ -37,6 +46,7 @@
 				commitLabel="Save Items"
 				commitPendingLabel="Saving…"
 				onComplete={handleComplete}
+				{initialFile}
 			/>
 		</div>
 	</DialogContent>

@@ -23,9 +23,16 @@
 		// Fires after the import POST succeeds. Receives the server's
 		// AccountImportResult so the parent can toast the count.
 		onComplete: (result: AccountImportResult) => void;
+		/** A file dropped elsewhere (the Insights setup cards). Goes straight to preview. */
+		initialFile?: File | null;
 	};
 
-	let { commitLabel = 'Save Items', commitPendingLabel = 'Saving…', onComplete }: Props = $props();
+	let {
+		commitLabel = 'Save Items',
+		commitPendingLabel = 'Saving…',
+		onComplete,
+		initialFile = null
+	}: Props = $props();
 
 	// ─── State ─────────────────────────────────────────────────────
 	type ChooseView = 'choose' | 'preview';
@@ -48,6 +55,15 @@
 	);
 
 	// ─── Handlers ──────────────────────────────────────────────────
+	// Each handed-in file is parsed once, as if it had been chosen here.
+	let consumedFile: File | null = null;
+	$effect(() => {
+		if (initialFile && initialFile !== consumedFile) {
+			consumedFile = initialFile;
+			void handleFile(initialFile);
+		}
+	});
+
 	async function handleFile(file: File) {
 		errorMessage = '';
 		const isCsv = file.type === 'text/csv' || file.name.toLowerCase().endsWith('.csv');

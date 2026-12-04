@@ -14,7 +14,13 @@
 		TooltipProvider
 	} from '$lib/components/ui/tooltip/index.js';
 	import { downloadCSV } from '$lib/utils/csv.js';
-	import { goto } from '$app/navigation';
+	import { goto, invalidateAll } from '$app/navigation';
+	import { toast } from 'svelte-sonner';
+	import AccountImportModal from '$lib/components/accounts/AccountImportModal.svelte';
+	import ProductImportModal from '$lib/components/products/ProductImportModal.svelte';
+	import BulkImportModal from '$lib/components/shared/BulkImportModal.svelte';
+	import { TEAM_IMPORT_COLUMNS, importTeamRows } from '$lib/utils/team-import.js';
+	import type { SetupCard } from '$lib/utils/setup-cards.js';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/stores';
 	import ActionFeed from '$lib/components/insights/ActionFeed.svelte';
@@ -514,6 +520,47 @@
 
 	// Setup checklist
 	const firstName = $derived(data.user?.display_name?.split(' ')[0] ?? 'there');
+
+	// A file dropped on a setup card opens that card's own importer with the
+	// file already loaded (SCO-227). The importers are the ones /accounts,
+	// /products and /organization/members use.
+	let importKind = $state<SetupCard['key'] | null>(null);
+	let importFile = $state<File | null>(null);
+
+	function handleSetupDrop(key: SetupCard['key'], file: File) {
+		if (key === 'products' && !data.setupImport) {
+			toast.error('Your catalog is not ready for import yet. Add products from Products.');
+			return;
+		}
+		importFile = file;
+		importKind = key;
+	}
+
+	function closeImport() {
+		importKind = null;
+		importFile = null;
+	}
+
+	function onAccountsImported(result: { created: number; skipped: unknown[] }) {
+		const created = result.created;
+		const skipped = result.skipped.length;
+		if (created > 0) invalidateAll();
+		if (created === 0 && skipped > 0) {
+			toast.info(`No new accounts. All ${skipped} already existed.`);
+		} else if (skipped > 0) {
+			toast.success(
+				`${created} account${created === 1 ? '' : 's'} imported · ${skipped} already existed`
+			);
+		} else {
+			toast.success(`${created} account${created === 1 ? '' : 's'} imported`);
+		}
+	}
+
+	async function onTeamImport(rows: Record<string, string>[]) {
+		const result = await importTeamRows(rows);
+		if (result.success > 0) invalidateAll();
+		return result;
+	}
 </script>
 
 {#if data.isBrandOrg}
@@ -534,7 +581,7 @@
 			</div>
 
 			<aside class="fixed right-6 bottom-6 hidden w-56 xl:block">
-				<SetupProgress cards={data.setupCards ?? []} />
+				<SetupProgress cards={data.setupCards ?? []} ondropfile={handleSetupDrop} />
 				<p class="font-semibold">Prefer a human?</p>
 				<p class="mt-1 text-sm text-muted-foreground">
 					Not comfortable setting up your organization, or need help using Threadline.
@@ -722,7 +769,7 @@
 		</div>
 
 		<aside class="fixed right-6 bottom-6 hidden w-56 xl:block">
-			<SetupProgress cards={data.setupCards ?? []} />
+			<SetupProgress cards={data.setupCards ?? []} ondropfile={handleSetupDrop} />
 			<p class="font-semibold">Prefer a human?</p>
 			<p class="mt-1 text-sm text-muted-foreground">
 				Not comfortable setting up your organization, or need help using Threadline.
@@ -1740,3 +1787,37 @@
 		{/if}
 	</div>
 {/if}
+
+<AccountImportModal
+	open={importKind === 'accounts'}
+	onOpenChange={(v) => {
+		if (!v) closeImport();
+	}}
+	onImported={onAccountsImported}
+	initialFile={importKind === 'accounts' ? importFile : null}
+/>
+
+{#if data.setupImport}
+	<ProductImportModal
+		open={importKind === 'products'}
+		brandId={data.setupImport.brandId}
+		seasons={data.setupImport.seasons}
+		onOpenChange={(v) => {
+			if (!v) closeImport();
+		}}
+		onImported={() => {
+			invalidateAll();
+			toast.success('Products imported');
+		}}
+		initialFile={importKind === 'products' ? importFile : null}
+	/>
+{/if}
+
+<BulkImportModal
+	open={importKind === 'members'}
+	ontoggle={closeImport}
+	entityType="team member"
+	columns={TEAM_IMPORT_COLUMNS}
+	onimport={onTeamImport}
+	initialFile={importKind === 'members' ? importFile : null}
+/>
