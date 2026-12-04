@@ -53,7 +53,7 @@ if (host !== '127.0.0.1' && host !== 'localhost') {
 }
 
 /**
- * Mailpit (the local Supabase mail catcher, still called `inbucket` in
+ * Mailpit (the local Supabase mail catcher, `[local_smtp]` in
  * supabase/config.toml) serves its web UI and REST API on 54324 on the same
  * host as the API. The sign-in helper reads the one-time code out of it.
  */
