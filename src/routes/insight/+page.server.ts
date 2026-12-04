@@ -1,3 +1,5 @@
+import { loadSetupCounts } from '$lib/server/setup-counts.js';
+import { buildSetupCards, canSeeSetupCards, type SetupCard } from '$lib/utils/setup-cards.js';
 import { loadRepSetupState } from '$lib/server/insights-setup.js';
 import { loadSalesTrend } from '$lib/server/sales-trend.js';
 import type { PageServerLoad } from './$types';
@@ -54,6 +56,7 @@ export const load: PageServerLoad = async ({ locals, url, depends }) => {
 			salesTrend: null,
 			trendBrands: [],
 			trendBrandId: null,
+			setupCards: [] as SetupCard[],
 			setupStatus: null,
 			shippingMethods: []
 		};
@@ -72,6 +75,11 @@ export const load: PageServerLoad = async ({ locals, url, depends }) => {
 		const isBrandAdmin = ['admin', 'owner'].includes(locals.membership?.role ?? '');
 		if (!isBrandAdmin) {
 			brandData.brandChecklist = null;
+		}
+		// What's still missing on the setup screen (SCO-227); the checklist
+		// above is already admin and owner only.
+		if (brandData.brandChecklist && !brandData.brandChecklist.complete) {
+			brandData.setupCards = buildSetupCards(await loadSetupCounts(supabase, orgId, 'brand'));
 		}
 		return brandData;
 	}
@@ -107,6 +115,12 @@ export const load: PageServerLoad = async ({ locals, url, depends }) => {
 
 	// If setup isn't complete, return early with just the checklist data
 	if (!setupComplete) {
+		// What's still missing, linked to where to add it (SCO-227). Admin and
+		// owner only: they're the ones who can invite and import.
+		const setupCards =
+			!nxBlsr && canSeeSetupCards(locals.membership?.role)
+				? buildSetupCards(await loadSetupCounts(supabase, orgId, 'rep'))
+				: [];
 		return {
 			setupComplete,
 			setupChecklist: { hasBrands, hasProducts, hasAccounts, hasOrders, firstBrandId, brandsList },
@@ -131,6 +145,7 @@ export const load: PageServerLoad = async ({ locals, url, depends }) => {
 			salesTrend: null,
 			trendBrands: [],
 			trendBrandId: null,
+			setupCards,
 			setupStatus: null,
 			shippingMethods: []
 		};
@@ -658,6 +673,7 @@ export const load: PageServerLoad = async ({ locals, url, depends }) => {
 		salesTrend: salesTrend.trend,
 		trendBrands: salesTrend.brands,
 		trendBrandId: salesTrend.selectedBrandId,
+		setupCards: [] as SetupCard[],
 		setupStatus: null,
 		shippingMethods: []
 	};
@@ -967,6 +983,7 @@ async function loadBrandInsight(admin: typeof supabaseAdmin, brandOrgIdInput: st
 		velocityWindow: 14,
 		salesTrend: null,
 		trendBrands: [],
-		trendBrandId: null
+		trendBrandId: null,
+		setupCards: [] as SetupCard[]
 	};
 }
