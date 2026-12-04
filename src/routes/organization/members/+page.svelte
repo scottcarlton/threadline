@@ -9,6 +9,7 @@
 	import Switch from '$lib/components/ui/switch.svelte';
 	import { SelectField } from '$lib/components/ui/select/index.js';
 	import BulkImportModal from '$lib/components/shared/BulkImportModal.svelte';
+	import { TEAM_IMPORT_COLUMNS, importTeamRows } from '$lib/utils/team-import.js';
 	import InviteModal from '$lib/components/shared/InviteModal.svelte';
 
 	import type { UserRole } from '$lib/types/database.js';
@@ -16,51 +17,14 @@
 	let { data } = $props();
 	let showImport = $state(false);
 
-	const teamColumns = [
-		{ key: 'first_name', label: 'First Name', required: true },
-		{ key: 'last_name', label: 'Last Name', required: true },
-		{ key: 'email', label: 'Email', required: true },
-		{ key: 'role', label: 'Role', required: true }
-	];
+	const teamColumns = TEAM_IMPORT_COLUMNS;
 
 	async function handleTeamImport(
 		rows: Record<string, string>[]
 	): Promise<{ success: number; errors: string[] }> {
-		let success = 0;
-		const errors: string[] = [];
-		for (let i = 0; i < rows.length; i++) {
-			const row = rows[i];
-			if (!row.first_name?.trim()) {
-				errors.push(`Row ${i + 1}: First Name is required`);
-				continue;
-			}
-			if (!row.last_name?.trim()) {
-				errors.push(`Row ${i + 1}: Last Name is required`);
-				continue;
-			}
-			if (!row.email?.trim()) {
-				errors.push(`Row ${i + 1}: Email is required`);
-				continue;
-			}
-			const role = row.role?.trim().toLowerCase() ?? '';
-			if (!['admin', 'member', 'sales', 'guest'].includes(role)) {
-				errors.push(`Row ${i + 1} (${row.email}): Role must be admin, member, sales, or guest`);
-				continue;
-			}
-			const displayName = `${row.first_name.trim()} ${row.last_name.trim()}`;
-			const res = await fetch('/api/invite/send', {
-				method: 'POST',
-				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({ email: row.email.trim(), role, brandIds: [], displayName })
-			});
-			if (res.ok) success++;
-			else {
-				const json = await res.json().catch(() => ({}));
-				errors.push(`Row ${i + 1} (${row.email}): ${json.error ?? 'Failed'}`);
-			}
-		}
-		if (success > 0) invalidateAll();
-		return { success, errors };
+		const result = await importTeamRows(rows);
+		if (result.success > 0) invalidateAll();
+		return result;
 	}
 
 	const members = $derived(

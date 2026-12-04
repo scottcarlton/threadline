@@ -10,6 +10,8 @@
 		onimport: (rows: Record<string, string>[]) => Promise<{ success: number; errors: string[] }>;
 		enableLinesheet?: boolean;
 		seasons?: { id: string; name: string }[];
+		/** A CSV dropped elsewhere (the Insights setup cards), parsed on open. */
+		initialFile?: File | null;
 	};
 
 	let {
@@ -19,7 +21,8 @@
 		columns,
 		onimport,
 		enableLinesheet = false,
-		seasons = []
+		seasons = [],
+		initialFile = null
 	}: Props = $props();
 
 	// Default mode; reactive effect below syncs when the prop changes or the
@@ -198,6 +201,23 @@
 		reader.readAsText(files[0]);
 		if (fileInput) fileInput.value = '';
 	}
+
+	// A handed-in file is read once, the same way the file picker reads one.
+	let consumedFile: File | null = null;
+	$effect(() => {
+		if (!open || !initialFile || initialFile === consumedFile) return;
+		const file = initialFile;
+		consumedFile = file;
+		const name = file.name.toLowerCase();
+		if (!(name.endsWith('.csv') || name.endsWith('.txt') || file.type === 'text/csv')) {
+			parseError = 'Unsupported file. Drop a CSV.';
+			return;
+		}
+		void file.text().then((text) => {
+			pasteValue = text;
+			handleParse();
+		});
+	});
 
 	function handleLinesheetSelect() {
 		const files = linesheetInput?.files;
