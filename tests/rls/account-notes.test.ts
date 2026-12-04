@@ -1,10 +1,11 @@
 /**
  * SCO-228: account_notes is a shared, running log of notes on an account.
  *
- * Read follows the account itself, minus buyers: the owning org, a rep org
- * with an active connection to the owning brand org, and a brand org the
- * account is federated to via federated_account_links. Buyers can read the
- * account but never its notes.
+ * Read follows the org side of the account's visibility: the owning org, a
+ * rep org with an active connection to the owning brand org, and a brand org
+ * the account is federated to via federated_account_links. Buyers can read the
+ * account but never its notes, because no arm grants through account_users.
+ * An org member who is also a buyer somewhere keeps reading notes as a member.
  *
  * Write is non-guest only, with author_id pinned to the caller and
  * source_org_id pinned to an org the caller belongs to that can see the
@@ -87,10 +88,40 @@ describe('account_notes: read', () => {
 		await expectHidden(await personaClient('brandBAdmin'), 'account_notes', noteOnRepA);
 	});
 
-	it('a buyer on the account sees no notes', async () => {
+	// The buyer persona reaches accountBrandA only through account_users and
+	// has no organization_members row. This guards that no read arm grants
+	// through account_users or get_buyer_account_ids().
+	it('a buyer on the account sees no notes, since no arm grants via account_users', async () => {
 		const buyer = await personaClient('buyer');
 		await expectHidden(buyer, 'account_notes', noteOnBrandA);
 		await expectHidden(buyer, 'account_notes', noteByRepASales);
+	});
+
+	describe('an org member who is also a buyer', () => {
+		// brandAMember belongs to orgBrandA. Making them a buyer on another
+		// org's account means is_buyer_user() is true for them, which must not
+		// cost them the notes they read as a member.
+		beforeAll(async () => {
+			const { error } = await adminClient().from('account_users').insert({
+				account_id: RLS_IDS.accountBrandB,
+				profile_id: PERSONA_IDS.brandAMember,
+				role: 'buyer_admin',
+				accepted_at: new Date().toISOString()
+			});
+			if (error) throw new Error(`account_users seed failed: ${error.message}`);
+		});
+
+		afterAll(async () => {
+			await adminClient()
+				.from('account_users')
+				.delete()
+				.eq('account_id', RLS_IDS.accountBrandB)
+				.eq('profile_id', PERSONA_IDS.brandAMember!);
+		});
+
+		it('still reads notes on their own org account', async () => {
+			await expectVisible(await personaClient('brandAMember'), 'account_notes', noteOnBrandA);
+		});
 	});
 });
 

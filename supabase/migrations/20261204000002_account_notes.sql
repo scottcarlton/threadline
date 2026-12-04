@@ -7,7 +7,7 @@
 -- overwritten on every edit. account_notes keeps each note as its own row,
 -- with who wrote it and from which org.
 --
--- Read mirrors the accounts SELECT policies exactly, minus buyers:
+-- Read mirrors the org-side accounts SELECT policies:
 --   * the owning org (is_org_member on accounts),
 --   * a rep org with an active connection to the owning brand org
 --     (20260418000012_rep_sees_connected_brand_accounts.sql),
@@ -15,8 +15,13 @@
 --     (20260411000002_federation_infrastructure.sql, "Brand sees federated
 --     accounts").
 -- get_connected_org_ids() is deliberately not used: it is symmetric and would
--- let a brand org read notes on every rep account. Buyers read the account
--- but never its notes, which are internal to the selling side.
+-- let a brand org read notes on every rep account.
+--
+-- Buyers read the account but never its notes, which are internal to the
+-- selling side. That holds because no arm grants through account_users or
+-- get_buyer_account_ids(), the only route a buyer has to an account. There is
+-- no is_buyer_user() clause on purpose: it would also hide every note from an
+-- org member who happens to be a buyer somewhere else.
 --
 -- organization_id is the account's owning org, copied in by a trigger so the
 -- policies stay single-table predicates. source_org_id is the org the author
@@ -80,21 +85,19 @@ create trigger account_notes_set_org
 -- ============================================================
 alter table public.account_notes enable row level security;
 
-create policy "Account notes follow account visibility, except buyers"
+-- Buyers are excluded because no arm below grants through account_users.
+create policy "Account notes follow account visibility"
   on public.account_notes for select
   using (
-    not is_buyer_user()
-    and (
-      organization_id in (select get_user_org_ids())
-      or organization_id in (
-        select oc.brand_org_id from public.org_connections oc
-         where oc.rep_org_id in (select get_user_org_ids())
-           and oc.status = 'active'
-      )
-      or account_id in (
-        select fal.account_id from public.federated_account_links fal
-         where fal.target_org_id in (select get_user_org_ids())
-      )
+    organization_id in (select get_user_org_ids())
+    or organization_id in (
+      select oc.brand_org_id from public.org_connections oc
+       where oc.rep_org_id in (select get_user_org_ids())
+         and oc.status = 'active'
+    )
+    or account_id in (
+      select fal.account_id from public.federated_account_links fal
+       where fal.target_org_id in (select get_user_org_ids())
     )
   );
 
