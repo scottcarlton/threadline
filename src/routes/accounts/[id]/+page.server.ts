@@ -3,6 +3,7 @@ import type { Actions, PageServerLoad } from './$types';
 import { computeAccountHealth } from '$lib/server/account-health.js';
 import { supabaseAdmin } from '$lib/server/supabase.js';
 import { isPaymentPreferenceCode } from '$lib/payment-methods';
+import { resolveAccountAccess } from '$lib/server/accounts/account-access';
 import { getNxBlsrBrandOrgIds, isNxBlsr } from '$lib/server/nx-blsr';
 
 export const load: PageServerLoad = async ({ locals, params, depends }) => {
@@ -20,52 +21,15 @@ export const load: PageServerLoad = async ({ locals, params, depends }) => {
 	const ownOrgIds = nxBlsr ? brandOrgIds : [organization.id];
 	const ownOrgIdSet = new Set(ownOrgIds);
 
-	// Load the account via admin, then enforce visibility in app code:
-	// the account's org must be in the viewer's own-org set OR an active
-	// connection from any of those orgs.
-	const { data: preAccount } = await supabaseAdmin
-		.from('accounts')
-		.select('id, organization_id')
-		.eq('id', params.id)
-		.maybeSingle();
-
-	if (!preAccount) throw error(404, 'Account not found');
-
-	if (!ownOrgIdSet.has(preAccount.organization_id)) {
-		const isBrandOrg = locals.orgType === 'brand';
-		if (isBrandOrg) {
-			// Brand orgs only see rep accounts explicitly linked via federated_account_links
-			const { data: link } = await supabaseAdmin
-				.from('federated_account_links')
-				.select('id')
-				.eq('account_id', preAccount.id)
-				.in('target_org_id', ownOrgIds)
-				.maybeSingle();
-			if (!link) throw error(404, 'Account not found');
-		} else {
-			// Rep orgs see all accounts from connected brand orgs (implicit)
-			const orFilter = ownOrgIds
-				.flatMap((id) => [
-					`and(rep_org_id.eq.${id},brand_org_id.eq.${preAccount.organization_id})`,
-					`and(brand_org_id.eq.${id},rep_org_id.eq.${preAccount.organization_id})`
-				])
-				.join(',');
-			const { data: conn } = await supabaseAdmin
-				.from('org_connections')
-				.select('id')
-				.eq('status', 'active')
-				.or(orFilter)
-				.maybeSingle();
-			if (!conn) throw error(404, 'Account not found');
-		}
-	}
+	const access = await resolveAccountAccess(params.id, ownOrgIds, locals.orgType);
+	if (!access) throw error(404, 'Account not found');
 
 	const supabase = supabaseAdmin;
 
 	// Brand orgs viewing a federated (rep-owned) account should only see
 	// orders for their own brands, not orders for other brands the rep carries.
 	const isBrandOrg = locals.orgType === 'brand';
-	const isFederatedAccount = !ownOrgIdSet.has(preAccount.organization_id);
+	const isFederatedAccount = !access.isOwnOrg;
 	let brandScopeIds: string[] | null = null;
 	if (isBrandOrg && isFederatedAccount) {
 		const { data: ownBrands } = await supabaseAdmin
