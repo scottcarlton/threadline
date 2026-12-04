@@ -1,4 +1,5 @@
 import { supabaseAdmin } from '$lib/server/supabase';
+import type { AccountAccess } from './account-access';
 
 export type AccountNoteView = {
 	id: string;
@@ -10,6 +11,14 @@ export type AccountNoteView = {
 	sourceOrgName: string;
 	fromOtherOrg: boolean;
 };
+
+/**
+ * Own-org accounts stamp the account's own org (an Nx-BLSR active org may
+ * differ from the owning brand-org). Federated accounts use the active org.
+ */
+export function noteSourceOrgId(access: AccountAccess, activeOrgId: string): string {
+	return access.isOwnOrg ? access.accountOrgId : activeOrgId;
+}
 
 type Joined<T> = T | T[] | null | undefined;
 
@@ -29,7 +38,11 @@ export async function loadAccountNotes(
 		)
 		.eq('account_id', accountId)
 		.order('created_at', { ascending: false });
-	if (error || !data) return [];
+	if (error) {
+		console.error('[account-notes] load failed', { accountId, error: error.message });
+		return [];
+	}
+	if (!data) return [];
 
 	const rows = data as unknown as Array<{
 		id: string;
@@ -65,7 +78,14 @@ export async function addAccountNote(input: {
 		source_org_id: input.sourceOrgId,
 		body: input.body
 	});
-	return error ? { ok: false } : { ok: true };
+	if (error) {
+		console.error('[account-notes] insert failed', {
+			accountId: input.accountId,
+			error: error.message
+		});
+		return { ok: false };
+	}
+	return { ok: true };
 }
 
 /** Only the author may delete. Returns ok false when no row matched. */
@@ -81,6 +101,9 @@ export async function deleteAccountNote(
 		.eq('account_id', accountId)
 		.eq('author_id', authorId)
 		.select('id');
-	if (error) return { ok: false };
+	if (error) {
+		console.error('[account-notes] delete failed', { accountId, noteId, error: error.message });
+		return { ok: false };
+	}
 	return { ok: (data ?? []).length > 0 };
 }

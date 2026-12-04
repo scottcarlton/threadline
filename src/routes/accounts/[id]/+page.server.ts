@@ -11,7 +11,8 @@ import { accountNoteSchema } from '$lib/schemas/account-note';
 import {
 	addAccountNote,
 	deleteAccountNote,
-	loadAccountNotes
+	loadAccountNotes,
+	noteSourceOrgId
 } from '$lib/server/accounts/account-notes';
 
 // Nx-BLSR: own-org set unions every brand-org the user is a sales-role
@@ -334,7 +335,7 @@ export const actions: Actions = {
 		const result = await addAccountNote({
 			accountId: access.accountId,
 			authorId: user.id,
-			sourceOrgId: organization.id,
+			sourceOrgId: noteSourceOrgId(access, organization.id),
 			body: form.data.body
 		});
 		if (!result.ok) {

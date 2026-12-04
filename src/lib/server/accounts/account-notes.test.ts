@@ -27,7 +27,8 @@ const mockFrom = vi.fn(() => ({
 
 vi.mock('$lib/server/supabase', () => ({ supabaseAdmin: { from: mockFrom } }));
 
-const { loadAccountNotes, addAccountNote, deleteAccountNote } = await import('./account-notes');
+const { loadAccountNotes, addAccountNote, deleteAccountNote, noteSourceOrgId } =
+	await import('./account-notes');
 
 beforeEach(() => {
 	vi.clearAllMocks();
@@ -141,5 +142,16 @@ describe('deleteAccountNote', () => {
 	it('returns ok false when 0 rows match', async () => {
 		deleteResult.mockReturnValue({ data: [], error: null });
 		expect(await deleteAccountNote('n1', 'a', 'u')).toEqual({ ok: false });
+	});
+});
+
+describe('noteSourceOrgId', () => {
+	it('uses the account org for an own-org account (Nx-BLSR active org differs)', () => {
+		const access = { accountId: 'a', accountOrgId: 'org-b', isOwnOrg: true };
+		expect(noteSourceOrgId(access, 'org-a')).toBe('org-b');
+	});
+	it('uses the active org for a federated account', () => {
+		const access = { accountId: 'a', accountOrgId: 'org-b', isOwnOrg: false };
+		expect(noteSourceOrgId(access, 'org-a')).toBe('org-a');
 	});
 });
