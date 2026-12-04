@@ -19,6 +19,7 @@
 	import { page } from '$app/stores';
 	import ActionFeed from '$lib/components/insights/ActionFeed.svelte';
 	import Scoreboard from '$lib/components/insights/Scoreboard.svelte';
+	import SetupProgress from '$lib/components/insights/SetupProgress.svelte';
 	import TrendChart from '$lib/components/charts/TrendChart.svelte';
 	import { SelectField } from '$lib/components/ui/select/index.js';
 	import type { TrendMeasure } from '$lib/utils/sales-trend.js';
@@ -533,6 +534,7 @@
 			</div>
 
 			<aside class="fixed right-6 bottom-6 hidden w-56 xl:block">
+				<SetupProgress cards={data.setupCards ?? []} />
 				<p class="font-semibold">Prefer a human?</p>
 				<p class="mt-1 text-sm text-muted-foreground">
 					Not comfortable setting up your organization, or need help using Threadline.
@@ -720,6 +722,7 @@
 		</div>
 
 		<aside class="fixed right-6 bottom-6 hidden w-56 xl:block">
+			<SetupProgress cards={data.setupCards ?? []} />
 			<p class="font-semibold">Prefer a human?</p>
 			<p class="mt-1 text-sm text-muted-foreground">
 				Not comfortable setting up your organization, or need help using Threadline.
