@@ -1,5 +1,7 @@
 import { loadSetupCounts } from '$lib/server/setup-counts.js';
 import { buildSetupCards, canSeeSetupCards, type SetupCard } from '$lib/utils/setup-cards.js';
+
+type SetupImport = { brandId: string; seasons: Array<{ id: string; name: string }> };
 import { loadRepSetupState } from '$lib/server/insights-setup.js';
 import { loadSalesTrend } from '$lib/server/sales-trend.js';
 import type { PageServerLoad } from './$types';
@@ -57,6 +59,7 @@ export const load: PageServerLoad = async ({ locals, url, depends }) => {
 			trendBrands: [],
 			trendBrandId: null,
 			setupCards: [] as SetupCard[],
+			setupImport: null as SetupImport | null,
 			setupStatus: null,
 			shippingMethods: []
 		};
@@ -80,6 +83,30 @@ export const load: PageServerLoad = async ({ locals, url, depends }) => {
 		// above is already admin and owner only.
 		if (brandData.brandChecklist && !brandData.brandChecklist.complete) {
 			brandData.setupCards = buildSetupCards(await loadSetupCounts(supabase, orgId, 'brand'));
+			// A file dropped on the Products card imports into the brand's own
+			// catalog, the same self-brand /products imports into.
+			if (brandData.setupCards.some((c) => c.key === 'products')) {
+				const [{ data: selfBrand }, { data: seasons }] = await Promise.all([
+					supabase
+						.from('brands')
+						.select('id')
+						.eq('organization_id', orgId)
+						.eq('is_self_brand', true)
+						.maybeSingle(),
+					supabase
+						.from('seasons')
+						.select('id, name')
+						.eq('organization_id', orgId)
+						.eq('is_active', true)
+						.order('name')
+				]);
+				brandData.setupImport = selfBrand
+					? {
+							brandId: selfBrand.id as string,
+							seasons: (seasons ?? []) as Array<{ id: string; name: string }>
+						}
+					: null;
+			}
 		}
 		return brandData;
 	}
@@ -146,6 +173,7 @@ export const load: PageServerLoad = async ({ locals, url, depends }) => {
 			trendBrands: [],
 			trendBrandId: null,
 			setupCards,
+			setupImport: null as SetupImport | null,
 			setupStatus: null,
 			shippingMethods: []
 		};
@@ -674,6 +702,7 @@ export const load: PageServerLoad = async ({ locals, url, depends }) => {
 		trendBrands: salesTrend.brands,
 		trendBrandId: salesTrend.selectedBrandId,
 		setupCards: [] as SetupCard[],
+		setupImport: null as SetupImport | null,
 		setupStatus: null,
 		shippingMethods: []
 	};
@@ -984,6 +1013,7 @@ async function loadBrandInsight(admin: typeof supabaseAdmin, brandOrgIdInput: st
 		salesTrend: null,
 		trendBrands: [],
 		trendBrandId: null,
-		setupCards: [] as SetupCard[]
+		setupCards: [] as SetupCard[],
+		setupImport: null as SetupImport | null
 	};
 }

@@ -44,6 +44,8 @@
 		commitLabel?: string;
 		commitPendingLabel?: string;
 		onComplete: () => void;
+		/** A file dropped elsewhere (the Insights setup cards). Goes straight to preview. */
+		initialFile?: File | null;
 	};
 
 	let {
@@ -51,7 +53,8 @@
 		seasons = [],
 		commitLabel = 'Continue',
 		commitPendingLabel = 'Importing…',
-		onComplete
+		onComplete,
+		initialFile = null
 	}: Props = $props();
 
 	// ─── State ──────────────────────────────────────────────────────
@@ -126,6 +129,15 @@
 			.join('\n');
 		return { ...parsed, text };
 	}
+
+	// Each handed-in file is parsed once, as if it had been chosen here.
+	let consumedFile: File | null = null;
+	$effect(() => {
+		if (initialFile && initialFile !== consumedFile) {
+			consumedFile = initialFile;
+			void handleFile(initialFile);
+		}
+	});
 
 	async function handleFile(file: File) {
 		errorMessage = '';
