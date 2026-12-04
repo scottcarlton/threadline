@@ -243,6 +243,25 @@ export async function getConversation(
 	};
 }
 
+/**
+ * Whether the conversation still needs a title. A thread whose first turn
+ * failed never got one, so this is checked on every turn rather than only the
+ * first. Caller must have verified ownership. A failed lookup reports false,
+ * so an error here never triggers an extra model call.
+ */
+export async function needsTitle(conversationId: string): Promise<boolean> {
+	const { data, error } = await supabaseAdmin
+		.from('ai_conversations')
+		.select('title')
+		.eq('id', conversationId)
+		.maybeSingle();
+	if (error || !data) {
+		if (error) console.error('ai_conversations title select failed:', error.message);
+		return false;
+	}
+	return (data as { title: string | null }).title === null;
+}
+
 /** Caller must have verified ownership. */
 export async function setTitle(conversationId: string, title: string): Promise<void> {
 	const { error } = await supabaseAdmin

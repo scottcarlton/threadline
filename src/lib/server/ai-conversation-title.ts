@@ -1,5 +1,5 @@
 /**
- * One-shot title generation for a new conversation.
+ * One-shot title generation for a conversation that has no title yet.
  *
  * Fire and forget, the same shape as logUsage: a title is cosmetic and must
  * never delay or fail the answer the user is waiting on. Runs on Haiku,

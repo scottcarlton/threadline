@@ -10,7 +10,9 @@ vi.mock('$app/stores', () => ({
 	page: { subscribe: () => () => {} }
 }));
 
-const { answerRefs, messagesFromStored, planInvalidation } = await import('./conversation.js');
+const { answerRefs, conversation, messagesFromStored, planInvalidation } =
+	await import('./conversation.js');
+const { get } = await import('svelte/store');
 
 // windowHistory used to live here. It trimmed to the last 10 messages and
 // replaced the rest with a topic summary plus a fabricated "Understood, I have
@@ -95,5 +97,47 @@ describe('planInvalidation', () => {
 	it('falls back to full invalidation for unknown tools', () => {
 		const plan = planInvalidation([{ tool: 'a_new_write_tool_not_in_the_map' }]);
 		expect(plan).toEqual({ keys: [], full: true });
+	});
+});
+
+describe('sendMessage after a failed first turn', () => {
+	function jsonResponse(body: unknown, status = 200) {
+		return new Response(JSON.stringify(body), {
+			status,
+			headers: { 'Content-Type': 'application/json' }
+		});
+	}
+
+	it('shows the server error, keeps the thread, and fetches the title on the retry', async () => {
+		conversation.clear();
+		const fetchMock = vi.fn();
+		vi.stubGlobal('fetch', fetchMock);
+
+		fetchMock.mockResolvedValueOnce(
+			jsonResponse({ error: 'Stitch could not finish that.', conversationId: 'conv-1' }, 500)
+		);
+		await conversation.sendMessage('Who is the buyer');
+
+		const afterFailure = get(conversation.messages);
+		expect(afterFailure.at(-1)).toMatchObject({
+			role: 'assistant',
+			content: 'Stitch could not finish that.'
+		});
+		expect(get(conversation.conversationId)).toBe('conv-1');
+		// No answer means no title yet, so there is nothing to fetch.
+		expect(fetchMock).toHaveBeenCalledTimes(1);
+
+		fetchMock.mockResolvedValueOnce(
+			jsonResponse({ response: 'Jane Smith.', conversationId: 'conv-1' })
+		);
+		fetchMock.mockResolvedValueOnce(jsonResponse({ title: 'Bloom Boutique Buyer' }));
+		await conversation.sendMessage('Who is the buyer');
+
+		const retryBody = JSON.parse(fetchMock.mock.calls[1][1].body as string);
+		expect(retryBody.conversationId).toBe('conv-1');
+		await vi.waitFor(() => expect(get(conversation.title)).toBe('Bloom Boutique Buyer'));
+		expect(fetchMock.mock.calls[2][0]).toBe('/api/ai/conversations/conv-1');
+
+		vi.unstubAllGlobals();
 	});
 });
