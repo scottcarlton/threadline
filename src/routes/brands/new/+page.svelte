@@ -26,9 +26,7 @@
 		dataType: 'json',
 		onUpdated: ({ form }) => {
 			const msg = form.message as
-				| { type: 'success'; brandId: string; inviteFailed: boolean }
-				| string
-				| undefined;
+				{ type: 'success'; brandId: string; inviteFailed: boolean } | string | undefined;
 			if (typeof msg === 'string') {
 				toast.error(msg);
 				return;

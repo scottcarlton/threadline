@@ -48,9 +48,7 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 
 		if (membership) {
 			const org = membership.organizations as
-				| { id: string; org_type: string }
-				| { id: string; org_type: string }[]
-				| null;
+				{ id: string; org_type: string } | { id: string; org_type: string }[] | null;
 			const orgData = Array.isArray(org) ? org[0] : org;
 			orgType = orgData?.org_type ?? null;
 

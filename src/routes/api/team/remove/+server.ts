@@ -57,9 +57,7 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 	}
 
 	const removedProfile = targetMember.profiles as
-		| { display_name?: string }
-		| { display_name?: string }[]
-		| null;
+		{ display_name?: string } | { display_name?: string }[] | null;
 	locals.audit.record('member.removed', {
 		subjectId: targetMember.profile_id,
 		subjectLabel:

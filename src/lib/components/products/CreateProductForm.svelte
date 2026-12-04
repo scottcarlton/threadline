@@ -22,14 +22,12 @@
 
 	type Props = {
 		formData: SuperValidated<CreateProductInput>;
-		brand: { id: string; name: string };
 		seasons: { id: string; name: string }[];
 		cancelHref: string;
 		successHref: (productId: string) => string;
 	};
 
-	// eslint-disable-next-line @typescript-eslint/no-unused-vars
-	let { formData, brand, seasons, cancelHref, successHref }: Props = $props();
+	let { formData, seasons, cancelHref, successHref }: Props = $props();
 
 	async function uploadImage(
 		productId: string,

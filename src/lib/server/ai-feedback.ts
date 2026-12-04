@@ -8,8 +8,7 @@ export type FeedbackLinks = {
 };
 
 export type FeedbackLinksResult =
-	| { ok: true; links: FeedbackLinks }
-	| { ok: false; status: 400 | 404; error: string };
+	{ ok: true; links: FeedbackLinks } | { ok: false; status: 400 | 404; error: string };
 
 type Rater = { userId: string; organizationId: string };
 

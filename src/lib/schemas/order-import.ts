@@ -5,14 +5,18 @@ import { z } from 'zod';
 // (by business_name) and product (by style_number within self-brand)
 // per row, skipping rows whose references don't match.
 
-const optTrimmedString = z.union([z.string(), z.null(), z.undefined()]).transform((v) => {
-	if (v === null || v === undefined) return null;
-	const trimmed = v.trim();
-	return trimmed === '' ? null : trimmed;
-});
+const optTrimmedString = z
+	.string()
+	.nullish()
+	.transform((v) => {
+		if (v === null || v === undefined) return null;
+		const trimmed = v.trim();
+		return trimmed === '' ? null : trimmed;
+	});
 
 const optNonNegativeNumber = z
-	.union([z.number(), z.string(), z.null(), z.undefined()])
+	.union([z.number(), z.string()])
+	.nullish()
 	.transform((v) => {
 		if (v === null || v === undefined || v === '') return null;
 		const n = typeof v === 'string' ? Number(v) : v;

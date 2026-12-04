@@ -231,8 +231,7 @@ export function calculateReturnCredit(input: ReturnCreditInput): ReturnCreditBre
 export type ReturnIneligibleReason = 'returns_disabled' | 'not_delivered' | 'window_expired';
 
 export type ReturnEligibility =
-	| { eligible: true; daysRemaining: number }
-	| { eligible: false; reason: ReturnIneligibleReason };
+	{ eligible: true; daysRemaining: number } | { eligible: false; reason: ReturnIneligibleReason };
 
 export interface ReturnEligibilityInput {
 	policy: ReturnPolicy;

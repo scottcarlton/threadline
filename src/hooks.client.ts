@@ -12,8 +12,7 @@ Sentry.init({
 	integrations: [Sentry.replayIntegration()],
 	beforeSend(event, hint) {
 		const err = hint?.originalException as
-			| { status?: number; location?: string; body?: { message?: string } }
-			| undefined;
+			{ status?: number; location?: string; body?: { message?: string } } | undefined;
 
 		// SvelteKit `error(404, …)` / `redirect(303, …)` aren't bugs — don't page on them.
 		if (err && typeof err === 'object') {

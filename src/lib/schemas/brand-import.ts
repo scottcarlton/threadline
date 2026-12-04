@@ -8,11 +8,14 @@ import { z } from 'zod';
 // Fields match what /brands/new collects, so a brand created by import and a
 // brand created by hand land in the same shape.
 
-const optTrimmedString = z.union([z.string(), z.null(), z.undefined()]).transform((v) => {
-	if (v === null || v === undefined) return null;
-	const trimmed = v.trim();
-	return trimmed === '' ? null : trimmed;
-});
+const optTrimmedString = z
+	.string()
+	.nullish()
+	.transform((v) => {
+		if (v === null || v === undefined) return null;
+		const trimmed = v.trim();
+		return trimmed === '' ? null : trimmed;
+	});
 
 export const brandDraftSchema = z.object({
 	name: z.string().trim().min(1, 'name is required'),
@@ -25,7 +28,8 @@ export const brandDraftSchema = z.object({
 	// brands.commission_rate is NOT NULL with a 0 default, so a missing column
 	// imports as 0 rather than failing the row.
 	commission_rate: z
-		.union([z.number(), z.null(), z.undefined()])
+		.number()
+		.nullish()
 		.transform((v) => (typeof v === 'number' && Number.isFinite(v) ? v : 0))
 		.pipe(z.number().min(0).max(100))
 });

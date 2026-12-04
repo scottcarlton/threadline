@@ -5,11 +5,7 @@ import { supabaseAdmin } from '../supabase.js';
 import { executeAgent } from '../agent-executor.js';
 
 export type IntegrationEvent =
-	| 'order_submitted'
-	| 'order_confirmed'
-	| 'order_shipped'
-	| 'order_cancelled'
-	| 'new_account';
+	'order_submitted' | 'order_confirmed' | 'order_shipped' | 'order_cancelled' | 'new_account';
 
 type EventPayload = {
 	order_submitted: {
@@ -85,9 +81,7 @@ export async function emitOrderEvent(
 		if (!data) return;
 
 		const account = data.accounts as
-			| { business_name?: string }
-			| { business_name?: string }[]
-			| null;
+			{ business_name?: string } | { business_name?: string }[] | null;
 		const brand = data.brands as { name?: string } | { name?: string }[] | null;
 		const accountName =
 			(Array.isArray(account) ? account[0]?.business_name : account?.business_name) ??

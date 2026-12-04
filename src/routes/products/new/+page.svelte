@@ -6,7 +6,6 @@
 
 <CreateProductForm
 	formData={data.form}
-	brand={data.brand}
 	seasons={data.seasons}
 	cancelHref="/products"
 	successHref={(productId) => `/products/${productId}`}

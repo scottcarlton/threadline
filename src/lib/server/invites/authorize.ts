@@ -16,8 +16,7 @@ export type SessionUser = {
 };
 
 export type AuthorizeAcceptResult =
-	| { ok: true; profileId: string }
-	| { ok: false; status: number; error: string };
+	{ ok: true; profileId: string } | { ok: false; status: number; error: string };
 
 /**
  * `bodyUserId` is optional/legacy: the current client always sends it, so we

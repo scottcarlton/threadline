@@ -174,8 +174,7 @@
 
 	function lineError(index: number, field: 'qty' | 'styleNumber' | 'unitPrice'): string | null {
 		const all = $errors.lines as unknown as
-			| Record<number, Record<string, string[] | undefined>>
-			| undefined;
+			Record<number, Record<string, string[] | undefined>> | undefined;
 		return all?.[index]?.[field]?.[0] ?? null;
 	}
 </script>

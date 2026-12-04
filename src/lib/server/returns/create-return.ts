@@ -157,10 +157,7 @@ export function ownershipFromFreeEntry(
 }
 
 export type OrderReturnRefusal =
-	| 'not_delivered'
-	| 'returns_disabled'
-	| 'window_expired'
-	| 'no_account';
+	'not_delivered' | 'returns_disabled' | 'window_expired' | 'no_account';
 
 /**
  * Whether this order can be returned against at all, before quantities are

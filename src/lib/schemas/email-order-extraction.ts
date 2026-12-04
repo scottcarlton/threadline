@@ -52,8 +52,7 @@ export function emailOrderToolInputSchema() {
 }
 
 export type EmailOrderParseResult =
-	| { ok: true; order: ParsedOrder }
-	| { ok: false; issues: string[] };
+	{ ok: true; order: ParsedOrder } | { ok: false; issues: string[] };
 
 export function parseEmailOrderOutput(input: unknown): EmailOrderParseResult {
 	const parsed = emailOrderSchema.safeParse(input);

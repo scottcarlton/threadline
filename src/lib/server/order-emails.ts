@@ -4,12 +4,7 @@ import templateIds from '../../../emails/template-ids.json';
 import { orderGrandTotal } from '$lib/utils/order-total.js';
 
 export type OrderEmailEvent =
-	| 'submitted'
-	| 'created'
-	| 'confirmed'
-	| 'preparing'
-	| 'shipped'
-	| 'delivered';
+	'submitted' | 'created' | 'confirmed' | 'preparing' | 'shipped' | 'delivered';
 
 type OrderContext = {
 	id: string;

@@ -575,9 +575,7 @@
 								placeholder="Disposition"
 								onValueChange={(v) =>
 									($receiveData.dispositions[i].disposition = v as
-										| 'restock'
-										| 'damaged'
-										| 'destroy')}
+										'restock' | 'damaged' | 'destroy')}
 							/>
 						</div>
 					</div>

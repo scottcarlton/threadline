@@ -163,8 +163,7 @@ export async function uploadProductImageFromBlob(
 }
 
 export type FetchUrlImageResult =
-	| { ok: true; id: string; file_path: string }
-	| { ok: false; reason: string };
+	{ ok: true; id: string; file_path: string } | { ok: false; reason: string };
 
 export async function fetchAndUploadProductImageFromUrl(
 	supabase: SupabaseClient,

@@ -235,9 +235,7 @@ export const load: PageServerLoad = async ({ locals, params, depends }) => {
 
 		if (adminMember) {
 			const profile = adminMember.profiles as
-				| { id: string; display_name: string }
-				| { id: string; display_name: string }[]
-				| null;
+				{ id: string; display_name: string } | { id: string; display_name: string }[] | null;
 			const p = Array.isArray(profile) ? profile[0] : profile;
 			if (p) {
 				// Get the email from auth.users

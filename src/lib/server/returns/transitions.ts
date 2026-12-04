@@ -17,12 +17,7 @@
  */
 
 export type ReturnStatus =
-	| 'requested'
-	| 'approved'
-	| 'declined'
-	| 'received'
-	| 'closed'
-	| 'cancelled';
+	'requested' | 'approved' | 'declined' | 'received' | 'closed' | 'cancelled';
 
 /** The four moves this module owns. `closed` belongs to the credit memo. */
 export type ReturnTransition = 'approve' | 'decline' | 'receive' | 'cancel';

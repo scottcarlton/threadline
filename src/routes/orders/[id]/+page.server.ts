@@ -406,10 +406,7 @@ export const load: PageServerLoad = async ({ locals, params, depends }) => {
 		})(),
 		repEmail: (() => {
 			const profilesJoin = repRes.data?.profiles as
-				| { email?: string }
-				| { email?: string }[]
-				| null
-				| undefined;
+				{ email?: string } | { email?: string }[] | null | undefined;
 			if (!profilesJoin) return null;
 			return (Array.isArray(profilesJoin) ? profilesJoin[0]?.email : profilesJoin.email) ?? null;
 		})(),

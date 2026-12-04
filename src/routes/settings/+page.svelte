@@ -130,10 +130,7 @@
 	const isGoogleManaged = $derived((data.authProviders ?? []).includes('google'));
 	const isSsoManaged = $derived((data.authProviders ?? []).includes('sso'));
 	const emailReadOnly = $derived(isGoogleManaged || isSsoManaged);
-	let accountEmail = $state('');
-	$effect(() => {
-		accountEmail = data.authEmail ?? '';
-	});
+	let accountEmail = $derived(data.authEmail ?? '');
 
 	const emailJustConnected = $derived($page.url.searchParams.get('email_connected') === 'true');
 	const calendarJustConnected = $derived(
