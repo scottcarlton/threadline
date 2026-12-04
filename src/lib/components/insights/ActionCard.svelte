@@ -19,7 +19,6 @@
 		title: string;
 		description: string;
 		metadata?: Record<string, unknown>;
-		entityType?: string | null;
 		entityId?: string | null;
 		actions?: Action[];
 		onDismiss?: (id: string) => void;

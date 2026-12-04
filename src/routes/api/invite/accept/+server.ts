@@ -50,8 +50,7 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 		invitation as { organizations?: { org_type?: string } | { org_type?: string }[] | null }
 	).organizations;
 	const seatOrgType = (Array.isArray(seatOrg) ? seatOrg[0]?.org_type : seatOrg?.org_type) as
-		| OrgType
-		| undefined;
+		OrgType | undefined;
 	if (seatOrgType) {
 		const seats = await checkSeatLimit(
 			supabaseAdmin,

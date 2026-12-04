@@ -131,8 +131,7 @@ export function parseJudge(m: Anthropic.Message): JudgeVerdict {
 	const out = {} as JudgeVerdict;
 	for (const metric of JUDGE_METRICS) {
 		const v = (parsed as Record<string, unknown>)?.[metric] as
-			| { pass?: unknown; reason?: unknown }
-			| undefined;
+			{ pass?: unknown; reason?: unknown } | undefined;
 		if (typeof v?.pass !== 'boolean' || typeof v?.reason !== 'string')
 			throw fail(`judge output missing ${metric}`, 'judge_parse');
 		out[metric] = { pass: v.pass, reason: v.reason };

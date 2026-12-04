@@ -930,7 +930,6 @@
 		<!-- Full-width header -->
 		<Navbar
 			user={data.user}
-			organization={data.organization}
 			{orgDisplayName}
 			{sidebarOpen}
 			role={data.membership?.role ?? null}

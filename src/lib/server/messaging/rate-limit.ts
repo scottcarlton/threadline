@@ -10,8 +10,7 @@ export const PER_SENDER_LIMIT_PER_HOUR = 120;
 export const GLOBAL_LIMIT_PER_HOUR = 2000;
 
 export type RateLimitVerdict =
-	| { allowed: true }
-	| { allowed: false; scope: 'sender' | 'global'; count: number };
+	{ allowed: true } | { allowed: false; scope: 'sender' | 'global'; count: number };
 
 /**
  * Pure decision half, split out so the thresholds are testable without a DB.

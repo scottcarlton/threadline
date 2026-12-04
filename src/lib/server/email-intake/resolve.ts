@@ -300,8 +300,7 @@ async function resolveAccount(
 	if (matches && matches.length > 0) {
 		const top = matches[0] as { id: string; business_name: string; similarity: number };
 		const second = matches[1] as
-			| { id: string; business_name: string; similarity: number }
-			| undefined;
+			{ id: string; business_name: string; similarity: number } | undefined;
 
 		const isAmbiguous =
 			second && Math.abs(top.similarity - second.similarity) < THRESHOLDS.ACCOUNT_AMBIGUITY_DELTA;
@@ -409,8 +408,7 @@ async function resolveLines(
 		if (productMatches && productMatches.length > 0) {
 			const top = productMatches[0] as { id: string; name: string; similarity: number };
 			const second = productMatches[1] as
-				| { id: string; name: string; similarity: number }
-				| undefined;
+				{ id: string; name: string; similarity: number } | undefined;
 
 			matchedProductId = top.id;
 			matchedProductName = top.name;

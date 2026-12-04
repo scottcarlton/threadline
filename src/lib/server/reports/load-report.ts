@@ -102,9 +102,7 @@ export async function loadReport(locals: App.Locals, report: string, url: URL) {
 			const accounts = new Map<string, { name: string; orders: number; revenue: number }>();
 			for (const o of orders ?? []) {
 				const accountsJoin = o.accounts as
-					| { business_name?: string }
-					| { business_name?: string }[]
-					| null;
+					{ business_name?: string } | { business_name?: string }[] | null;
 				const name =
 					(Array.isArray(accountsJoin)
 						? accountsJoin[0]?.business_name

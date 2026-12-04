@@ -39,11 +39,8 @@
 		entity_id: string | null;
 		status: string;
 	};
-	let insightActions = $state<InsightAction[]>([]);
-
-	$effect(() => {
-		insightActions = (data.insightActions ?? []) as InsightAction[];
-	});
+	// Follows the server's list; dismissing reassigns it locally until the next load.
+	let insightActions = $derived<InsightAction[]>((data.insightActions ?? []) as InsightAction[]);
 	const scoreboard = $derived(data.scoreboard ?? []);
 	let isRefreshing = $state(false);
 	let deepDiveOpen = $state(false);

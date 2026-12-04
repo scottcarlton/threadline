@@ -27,9 +27,7 @@ export const PATCH: RequestHandler = async ({ request, params, locals }) => {
 	}
 
 	const parentOrg = variant.products as
-		| { organization_id: string }
-		| { organization_id: string }[]
-		| null;
+		{ organization_id: string } | { organization_id: string }[] | null;
 	const orgId = Array.isArray(parentOrg)
 		? parentOrg[0]?.organization_id
 		: parentOrg?.organization_id;

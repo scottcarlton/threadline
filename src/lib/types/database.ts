@@ -1,31 +1,14 @@
 export type UserRole = 'admin' | 'owner' | 'member' | 'sales' | 'guest';
 export type OrgType = 'rep' | 'brand' | 'retailer';
 export type IntegrationProvider =
-	| 'google_sheets'
-	| 'google_calendar'
-	| 'slack'
-	| 'notion'
-	| 'microsoft'
-	| 'discord'
-	| 'shopify';
+	'google_sheets' | 'google_calendar' | 'slack' | 'notion' | 'microsoft' | 'discord' | 'shopify';
 export type OrderStatus =
-	| 'draft'
-	| 'submitted'
-	| 'confirmed'
-	| 'preparing'
-	| 'shipped'
-	| 'delivered'
-	| 'cancelled';
+	'draft' | 'submitted' | 'confirmed' | 'preparing' | 'shipped' | 'delivered' | 'cancelled';
 export type OrderType = 'order' | 'note';
 export type ExpenseStatus = 'draft' | 'submitted' | 'approved' | 'rejected';
 export type InvoiceStatus = 'draft' | 'sent' | 'partial' | 'paid' | 'void';
 export type ReturnStatus =
-	| 'requested'
-	| 'approved'
-	| 'declined'
-	| 'received'
-	| 'closed'
-	| 'cancelled';
+	'requested' | 'approved' | 'declined' | 'received' | 'closed' | 'cancelled';
 export type ReturnDisposition = 'restock' | 'damaged' | 'destroy';
 export type ExpenseCategory =
 	| 'trade_show'

@@ -44,8 +44,7 @@ export function base64ByteLength(data: string): number {
 }
 
 export type AttachmentResult =
-	| { ok: true; blocks: Anthropic.ContentBlockParam[] }
-	| { ok: false; error: string };
+	{ ok: true; blocks: Anthropic.ContentBlockParam[] } | { ok: false; error: string };
 
 /**
  * Validate and convert client attachments into content blocks.

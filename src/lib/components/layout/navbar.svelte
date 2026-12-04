@@ -8,11 +8,10 @@
 	import { unreadNotificationCount } from '$lib/stores/notifications.js';
 	import { outbox } from '$lib/offline';
 	import { confirmSignOut, foregroundIds, syncPanelOpen } from '$lib/offline/sync-ui';
-	import type { Profile, Organization, UserRole } from '$lib/types/database.js';
+	import type { Profile, UserRole } from '$lib/types/database.js';
 
 	type Props = {
 		user: Profile | null;
-		organization: Organization | null;
 		orgDisplayName: string;
 		sidebarOpen: boolean;
 		role?: UserRole | null;

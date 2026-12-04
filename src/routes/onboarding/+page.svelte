@@ -351,10 +351,7 @@
 	// to see the answer the moment it's given mid-flow.
 	// svelte-ignore state_referenced_locally
 	const initialOrgType = (data.organization?.org_type ?? null) as
-		| 'brand'
-		| 'rep'
-		| 'retailer'
-		| null;
+		'brand' | 'rep' | 'retailer' | null;
 
 	const WELCOME = 'Welcome to Threadline';
 	const SUBTITLE = 'A few questions and your organization is ready to work.';

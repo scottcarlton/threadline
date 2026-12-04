@@ -457,7 +457,9 @@ describe('receive_return', () => {
 	});
 
 	it('refuses anon', async () => {
-		const { error } = await (await import('./setup/clients.js'))
+		const { error } = await (
+			await import('./setup/clients.js')
+		)
 			.anonClient()
 			.rpc('receive_return', {
 				p_return_id: '00000000-0000-4000-8000-000000000000',

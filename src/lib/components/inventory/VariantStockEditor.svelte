@@ -14,10 +14,8 @@
 
 	let { variantId, stockQty, isShopifyManaged, invalidateKey }: Props = $props();
 
-	let qty = $state<string>('');
-	$effect(() => {
-		qty = stockQty?.toString() ?? '';
-	});
+	// Follows the saved stock, and stays editable until the next save.
+	let qty = $derived<string>(stockQty?.toString() ?? '');
 	let saving = $state(false);
 
 	async function save() {

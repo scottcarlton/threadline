@@ -104,15 +104,13 @@ export async function saveLineEdits({
 		...row,
 		lines: dbLines
 			.filter((l) => l.product_id === row.product_id && (l.color ?? null) === row.color)
-			.map(
-				(l): ExistingLine => ({
-					id: l.id,
-					product_id: l.product_id,
-					color: l.color,
-					size: l.size,
-					qty: l.qty
-				})
-			)
+			.map((l): ExistingLine => ({
+				id: l.id,
+				product_id: l.product_id,
+				color: l.color,
+				size: l.size,
+				qty: l.qty
+			}))
 	}));
 
 	// 3. Compute ops using the shared diff helper. Same logic runs on client

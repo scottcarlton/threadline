@@ -6,34 +6,42 @@ import { z } from 'zod';
 // CsvColumnMapper.svelte for the CSV side. The endpoint validates each
 // row against this before any DB write.
 
-const optTrimmedString = z.union([z.string(), z.null(), z.undefined()]).transform((v) => {
-	if (v === null || v === undefined) return null;
-	const trimmed = v.trim();
-	return trimmed === '' ? null : trimmed;
-});
+const optTrimmedString = z
+	.string()
+	.nullish()
+	.transform((v) => {
+		if (v === null || v === undefined) return null;
+		const trimmed = v.trim();
+		return trimmed === '' ? null : trimmed;
+	});
 
 const optNonNegativeNumber = z
-	.union([z.number(), z.string(), z.null(), z.undefined()])
+	.union([z.number(), z.string()])
+	.nullish()
 	.transform((v) => {
 		if (v === null || v === undefined || v === '') return null;
 		const n = typeof v === 'string' ? Number(v) : v;
 		return Number.isFinite(n) && n >= 0 ? n : null;
 	});
 
-const optYear = z.union([z.number(), z.string(), z.null(), z.undefined()]).transform((v) => {
-	if (v === null || v === undefined || v === '') return null;
-	const n = typeof v === 'string' ? Number(v) : v;
-	if (!Number.isFinite(n)) return null;
-	const trunc = Math.trunc(n);
-	return trunc >= 1900 && trunc <= 2200 ? trunc : null;
-});
+const optYear = z
+	.union([z.number(), z.string()])
+	.nullish()
+	.transform((v) => {
+		if (v === null || v === undefined || v === '') return null;
+		const n = typeof v === 'string' ? Number(v) : v;
+		if (!Number.isFinite(n)) return null;
+		const trunc = Math.trunc(n);
+		return trunc >= 1900 && trunc <= 2200 ? trunc : null;
+	});
 
 // sizes / colors come in as either:
 //   - already-split arrays (PDF AI path)
 //   - comma- or semicolon-separated strings (CSV path)
 // Normalize both to a clean string[] of unique non-empty values.
 const flexibleStringArray = z
-	.union([z.array(z.string()), z.string(), z.null(), z.undefined()])
+	.union([z.array(z.string()), z.string()])
+	.nullish()
 	.transform((v) => {
 		if (Array.isArray(v)) {
 			return Array.from(new Set(v.map((s) => s.trim()).filter((s) => s.length > 0)));
@@ -89,7 +97,11 @@ export const productDraftSchema = z.object({
 	description: optTrimmedString,
 	sizes: flexibleStringArray,
 	colors: flexibleStringArray,
-	season_id: z.union([z.string().uuid(), z.null(), z.undefined()]).transform((v) => v ?? null),
+	season_id: z
+		.string()
+		.uuid()
+		.nullish()
+		.transform((v) => v ?? null),
 	product_year: optYear,
 	image_url: optTrimmedString,
 	variants: z.array(productVariantDraftSchema).optional()

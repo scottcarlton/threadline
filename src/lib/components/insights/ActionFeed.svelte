@@ -131,7 +131,6 @@
 					title={insight.title}
 					description={insight.description}
 					metadata={insight.metadata}
-					entityType={insight.entity_type}
 					entityId={insight.entity_id}
 					{onDismiss}
 					{onAct}

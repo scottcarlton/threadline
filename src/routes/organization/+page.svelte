@@ -82,12 +82,7 @@
 		}
 	});
 
-	// svelte-ignore state_referenced_locally
-	let logoStoragePath = $state(data.org?.logo_storage_path ?? '');
-
-	$effect(() => {
-		logoStoragePath = data.org?.logo_storage_path ?? '';
-	});
+	let logoStoragePath = $derived(data.org?.logo_storage_path ?? '');
 
 	const logoPreviewUrl = $derived.by(() => {
 		if (logoStoragePath) {

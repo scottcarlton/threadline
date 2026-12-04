@@ -310,10 +310,7 @@
 		)
 	);
 	let paymentPrefForm: HTMLFormElement | null = $state(null);
-	let paymentPrefValue = $state('');
-	$effect(() => {
-		paymentPrefValue = account.payment_preference ?? '';
-	});
+	let paymentPrefValue = $derived(account.payment_preference ?? '');
 
 	function startEdit() {
 		businessName = account.business_name;

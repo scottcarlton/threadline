@@ -1,9 +1,5 @@
 export type SpotlightBucket =
-	| 'overdue'
-	| 'approaching_start'
-	| 'in_window'
-	| 'approaching_complete'
-	| 'stale_draft';
+	'overdue' | 'approaching_start' | 'in_window' | 'approaching_complete' | 'stale_draft';
 
 export const SPOTLIGHT_BUCKETS: SpotlightBucket[] = [
 	'overdue',

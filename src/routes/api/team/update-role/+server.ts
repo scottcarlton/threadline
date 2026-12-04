@@ -68,9 +68,7 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 	}
 
 	const targetProfile = targetMember.profiles as
-		| { display_name?: string }
-		| { display_name?: string }[]
-		| null;
+		{ display_name?: string } | { display_name?: string }[] | null;
 	const subjectLabel =
 		(Array.isArray(targetProfile) ? targetProfile[0]?.display_name : targetProfile?.display_name) ??
 		null;
