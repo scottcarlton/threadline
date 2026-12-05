@@ -1028,6 +1028,13 @@ async function queryData(input: ToolInput<'query_data'>, ctx: ToolContext): Prom
 	const useFederatedOrders = ctx.orgType === 'brand' && entity === 'orders';
 	const brandOrderIds = useFederatedOrders ? await getBrandOrderIds(ctx) : null;
 	let query = (useFederatedOrders ? supabaseAdmin : ctx.supabase).from(table).select(selectStr);
+	if (entity === 'accounts') {
+		// Fetch only the notes the model will see. shapeAccountNotes still sorts
+		// and caps as a safety net.
+		query = query
+			.order('created_at', { referencedTable: 'account_notes', ascending: false })
+			.limit(QUERY_NOTES_LIMIT, { referencedTable: 'account_notes' });
+	}
 
 	const FEDERATION_AWARE = new Set(['brands', 'accounts', 'products']);
 

@@ -269,9 +269,13 @@ export const load: PageServerLoad = async ({ locals, url, depends }) => {
 		.select('id, business_name, city, state, is_active, account_notes(body, created_at)')
 		.in('organization_id', orgScope)
 		.eq('is_active', true)
+		.order('created_at', { referencedTable: 'account_notes', ascending: false })
+		.limit(1, { referencedTable: 'account_notes' })
 		.order('business_name', { ascending: true });
 
-	// Notes live in the account_notes log. The grid shows the newest one.
+	// Notes live in the account_notes log. The grid shows the newest one; the
+	// embed is already ordered and limited to it, and the reduce below stays as
+	// a safety net.
 	const gridAccounts = (
 		(accountRows ?? []) as unknown as {
 			id: string;
