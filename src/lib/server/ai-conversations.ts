@@ -100,6 +100,7 @@ export async function conversationBelongsTo(
 		.select('id')
 		.eq('id', conversationId)
 		.eq('profile_id', profileId)
+		.is('deleted_at', null)
 		.maybeSingle();
 	if (error) {
 		console.error('ai_conversations ownership check failed:', error.message);
@@ -191,6 +192,7 @@ export async function listConversations(
 		.from('ai_conversations')
 		.select('id, title, updated_at, ai_messages!inner(id)')
 		.eq('profile_id', profileId)
+		.is('deleted_at', null)
 		.order('updated_at', { ascending: false })
 		.limit(limit);
 	if (error) {
@@ -218,6 +220,7 @@ export async function getConversation(
 		.select('id, title, organization_id')
 		.eq('id', conversationId)
 		.eq('profile_id', profileId)
+		.is('deleted_at', null)
 		.maybeSingle();
 	if (error || !conversation) {
 		if (error) console.error('ai_conversations select failed:', error.message);
@@ -243,6 +246,25 @@ export async function getConversation(
 	};
 }
 
+/**
+ * Whether the conversation still needs a title. A thread whose first turn
+ * failed never got one, so this is checked on every turn rather than only the
+ * first. Caller must have verified ownership. A failed lookup reports false,
+ * so an error here never triggers an extra model call.
+ */
+export async function needsTitle(conversationId: string): Promise<boolean> {
+	const { data, error } = await supabaseAdmin
+		.from('ai_conversations')
+		.select('title')
+		.eq('id', conversationId)
+		.maybeSingle();
+	if (error || !data) {
+		if (error) console.error('ai_conversations title select failed:', error.message);
+		return false;
+	}
+	return (data as { title: string | null }).title === null;
+}
+
 /** Caller must have verified ownership. */
 export async function setTitle(conversationId: string, title: string): Promise<void> {
 	const { error } = await supabaseAdmin
@@ -250,4 +272,27 @@ export async function setTitle(conversationId: string, title: string): Promise<v
 		.update({ title })
 		.eq('id', conversationId);
 	if (error) console.error('ai_conversations title update failed:', error.message);
+}
+
+/**
+ * Soft delete, or restore for Undo. Scoped to the owner in the query itself,
+ * so a guessed id belonging to someone else matches no row and reports false,
+ * the same as an id that does not exist.
+ */
+export async function setConversationDeleted(
+	conversationId: string,
+	profileId: string,
+	deleted: boolean
+): Promise<boolean> {
+	const { data, error } = await supabaseAdmin
+		.from('ai_conversations')
+		.update({ deleted_at: deleted ? new Date().toISOString() : null })
+		.eq('id', conversationId)
+		.eq('profile_id', profileId)
+		.select('id');
+	if (error) {
+		console.error('ai_conversations soft delete failed:', error.message);
+		return false;
+	}
+	return (data ?? []).length > 0;
 }

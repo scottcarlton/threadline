@@ -119,6 +119,8 @@ These tables are org-internal. Only direct members see data.
 
 `ai_conversations` carries an `organization_id`, but no policy references it. That is deliberate, not a missing predicate: a user reaches every conversation they have had regardless of which org was active at the time. The column records which org's data the thread was built against, so the resume path can align the active org before handing that history to a model holding org-scoped tools. Anything that changes this to an org-gated read is a product decision, not a bug fix.
 
+Conversations are soft deleted: `deleted_at` is set by `DELETE /api/ai/conversations/[id]` and cleared by `POST /api/ai/conversations/[id]/restore` (the Undo toast). Both go through `setConversationDeleted`, which scopes the update to `profile_id` so another user's id matches nothing. Every read in `ai-conversations.ts` filters `deleted_at is null`; RLS is unchanged because those reads use the admin client.
+
 ### Federation-aware tables (implicit via `get_connected_org_ids`)
 
 These tables have an additional SELECT policy allowing users from connected orgs to see rows.

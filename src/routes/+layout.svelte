@@ -8,6 +8,7 @@
 	import { resolve } from '$app/paths';
 	import { onMount } from 'svelte';
 	import { fly } from 'svelte/transition';
+	import { get } from 'svelte/store';
 	import Sidebar from '$lib/components/layout/sidebar.svelte';
 	import Navbar from '$lib/components/layout/navbar.svelte';
 	import SearchDialog from '$lib/components/layout/SearchDialog.svelte';
@@ -352,6 +353,39 @@
 		} catch {
 			// A failed load leaves the button disabled, which is the safe default.
 		}
+	}
+
+	// The row leaves the list at once; a failed request puts it back. Deletion
+	// is soft, so Undo restores the row on the server and reloads the list.
+	async function deleteConversation(id: string) {
+		const previous = recentConversations;
+		recentConversations = recentConversations.filter((c) => c.id !== id);
+		if (recentConversations.length === 0) showConversationList = false;
+
+		const res = await fetch(`/api/ai/conversations/${id}`, { method: 'DELETE' }).catch(() => null);
+		if (!res?.ok) {
+			recentConversations = previous;
+			toast.error("Couldn't delete that conversation. Try again.");
+			return;
+		}
+
+		// The open thread is gone from the server, so the panel starts fresh.
+		if (get(conversation.conversationId) === id) conversation.clear();
+
+		toast('Conversation deleted', {
+			action: { label: 'Undo', onClick: () => void restoreConversation(id) }
+		});
+	}
+
+	async function restoreConversation(id: string) {
+		const res = await fetch(`/api/ai/conversations/${id}/restore`, { method: 'POST' }).catch(
+			() => null
+		);
+		if (!res?.ok) {
+			toast.error("Couldn't restore that conversation.");
+			return;
+		}
+		await loadRecentConversations();
 	}
 
 	const { activeAgent } = conversation;
@@ -1270,6 +1304,7 @@
 							{#if showConversationList}
 								<ConversationList
 									conversations={recentConversations}
+									ondelete={deleteConversation}
 									onclose={() => (showConversationList = false)}
 									onselect={async (id) => {
 										showConversationList = false;
