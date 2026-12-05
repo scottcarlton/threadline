@@ -1,5 +1,4 @@
 import { supabaseAdmin } from '$lib/server/supabase';
-import type { AccountAccess } from './account-access';
 
 export type AccountNoteView = {
 	id: string;
@@ -11,14 +10,6 @@ export type AccountNoteView = {
 	sourceOrgName: string;
 	fromOtherOrg: boolean;
 };
-
-/**
- * Own-org accounts stamp the account's own org (an Nx-BLSR active org may
- * differ from the owning brand-org). Federated accounts use the active org.
- */
-export function noteSourceOrgId(access: AccountAccess, activeOrgId: string): string {
-	return access.isOwnOrg ? access.accountOrgId : activeOrgId;
-}
 
 type Joined<T> = T | T[] | null | undefined;
 

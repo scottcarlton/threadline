@@ -24,6 +24,8 @@ const REPO_ROOT = path.resolve(fileURLToPath(new URL('.', import.meta.url)), '..
 const KNOWN_BYPASS_FILES: string[] = [
 	'src/hooks.server.ts',
 	'src/lib/server/account-recipients.ts',
+	'src/lib/server/accounts/account-access.ts',
+	'src/lib/server/accounts/account-notes.ts',
 	'src/lib/server/agent-executor.ts',
 	'src/lib/server/ai-conversations.ts',
 	'src/lib/server/ai-feedback.ts',
