@@ -46,7 +46,7 @@ export const writeToolSchemas = {
 		city: optText('City'),
 		state: optText('State'),
 		zip: optText('ZIP code'),
-		notes: optText('Additional notes')
+		notes: optText('First note on the account (optional)')
 	}),
 
 	update_account: z.object({
@@ -59,8 +59,7 @@ export const writeToolSchemas = {
 		address_line1: optText('New address'),
 		city: optText('New city'),
 		state: optText('New state'),
-		zip: optText('New zip'),
-		notes: optText('New notes')
+		zip: optText('New zip')
 	}),
 
 	create_order: z.object({

@@ -305,13 +305,30 @@ async function createAccount(
 			address_line1: input.address_line1 ?? null,
 			city: input.city ?? null,
 			state: input.state ?? null,
-			zip: input.zip ?? null,
-			notes: input.notes ?? null
+			zip: input.zip ?? null
 		})
 		.select()
 		.single();
 
 	if (error) return { success: false, error: error.message };
+
+	// Notes live in the account_notes log, not on the account row. The first
+	// note goes through ctx.supabase so the insert RLS checks author and source
+	// org. A failed note does not undo the account; the caller is told instead.
+	const noteBody = input.notes?.trim();
+	let noteResult: { note_saved?: boolean } = {};
+	if (noteBody && data?.id) {
+		const { error: noteError } = await ctx.supabase.from('account_notes').insert({
+			account_id: data.id,
+			author_id: ctx.userId,
+			source_org_id: ctx.organizationId,
+			body: noteBody
+		});
+		if (noteError) {
+			console.error('[ai-tools] account note insert failed:', noteError.message);
+		}
+		noteResult = { note_saved: !noteError };
+	}
 
 	// Auto-invite contact to buyer portal if email provided
 	const contactEmail = input.contact_email;
@@ -330,7 +347,12 @@ async function createAccount(
 			console.error('[ai-tools] buyer invitation insert failed:', inviteError.message);
 			return {
 				success: true,
-				data: { ...data, buyer_invitation_sent: false, buyer_invitation_error: inviteError.message }
+				data: {
+					...data,
+					...noteResult,
+					buyer_invitation_sent: false,
+					buyer_invitation_error: inviteError.message
+				}
 			};
 		}
 	}
@@ -345,7 +367,7 @@ async function createAccount(
 		});
 	}
 
-	return { success: true, data };
+	return { success: true, data: { ...data, ...noteResult } };
 }
 
 async function updateAccount(
@@ -940,6 +962,24 @@ async function createShow(input: ToolInput<'create_show'>, ctx: ToolContext): Pr
 	return { success: true, data };
 }
 
+const QUERY_NOTES_LIMIT = 5;
+
+type AccountNoteEmbed = { body: string; created_at: string };
+
+/**
+ * query_data embeds account_notes on accounts. Replace the embed with a
+ * `notes` array the model can read: newest first, capped, body and time only.
+ */
+export function shapeAccountNotes(row: Record<string, unknown>): Record<string, unknown> {
+	const { account_notes, ...rest } = row;
+	const embed = (Array.isArray(account_notes) ? account_notes : []) as AccountNoteEmbed[];
+	const notes = [...embed]
+		.sort((a, b) => b.created_at.localeCompare(a.created_at))
+		.slice(0, QUERY_NOTES_LIMIT)
+		.map(({ body, created_at }) => ({ body, created_at }));
+	return { ...rest, notes };
+}
+
 async function queryData(input: ToolInput<'query_data'>, ctx: ToolContext): Promise<ToolResult> {
 	const entity = input.entity;
 	const filters = input.filters ?? {};
@@ -967,7 +1007,9 @@ async function queryData(input: ToolInput<'query_data'>, ctx: ToolContext): Prom
 	if (!filterCheck.ok) return { success: false, error: filterCheck.error };
 
 	let selectStr = '*';
-	if (entity === 'orders') {
+	if (entity === 'accounts') {
+		selectStr = '*, account_notes(body, created_at)';
+	} else if (entity === 'orders') {
 		selectStr = '*, brands(name), accounts(business_name), seasons(name)';
 	} else if (entity === 'shows') {
 		selectStr = '*, seasons(name)';
@@ -986,6 +1028,13 @@ async function queryData(input: ToolInput<'query_data'>, ctx: ToolContext): Prom
 	const useFederatedOrders = ctx.orgType === 'brand' && entity === 'orders';
 	const brandOrderIds = useFederatedOrders ? await getBrandOrderIds(ctx) : null;
 	let query = (useFederatedOrders ? supabaseAdmin : ctx.supabase).from(table).select(selectStr);
+	if (entity === 'accounts') {
+		// Fetch only the notes the model will see. shapeAccountNotes still sorts
+		// and caps as a safety net.
+		query = query
+			.order('created_at', { referencedTable: 'account_notes', ascending: false })
+			.limit(QUERY_NOTES_LIMIT, { referencedTable: 'account_notes' });
+	}
 
 	const FEDERATION_AWARE = new Set(['brands', 'accounts', 'products']);
 
@@ -1020,7 +1069,8 @@ async function queryData(input: ToolInput<'query_data'>, ctx: ToolContext): Prom
 
 	if (error) return { success: false, error: error.message };
 	const rows = (data ?? []) as unknown as Array<Record<string, unknown>>;
-	const stripped = rows.map((row) => formatToolResult(row, { omit: omitForEntity(entity) }));
+	const shaped = entity === 'accounts' ? rows.map(shapeAccountNotes) : rows;
+	const stripped = shaped.map((row) => formatToolResult(row, { omit: omitForEntity(entity) }));
 	return { success: true, data: stripped };
 }
 

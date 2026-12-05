@@ -27,7 +27,7 @@
 						"city": "Boise",
 						"state": "ID",
 						"country": "US",
-						"notes": null,
+						"notes": [],
 						"territory_id": "t-2",
 						"is_active": true,
 						"archived_at": null,

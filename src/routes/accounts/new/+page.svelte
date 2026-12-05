@@ -101,7 +101,7 @@
 	const steps = [
 		{ n: 1, label: 'Business' },
 		{ n: 2, label: 'Contact' },
-		{ n: 3, label: 'Payment & notes' }
+		{ n: 3, label: 'Payment & first note' }
 	] as const;
 
 	const paymentMethodItems = $derived(
@@ -206,7 +206,7 @@
 	<Card>
 		<CardHeader>
 			<CardTitle>
-				{step === 1 ? 'Business details' : step === 2 ? 'Primary contact' : 'Payment & notes'}
+				{step === 1 ? 'Business details' : step === 2 ? 'Primary contact' : 'Payment & first note'}
 			</CardTitle>
 		</CardHeader>
 		<CardContent>
@@ -445,7 +445,7 @@
 						</div>
 					{/if}
 					<div class="space-y-2">
-						<Label for="notes">Notes</Label>
+						<Label for="notes">First note</Label>
 						<textarea
 							id="notes"
 							bind:value={$form.notes}
@@ -453,6 +453,9 @@
 							placeholder="Anything worth remembering about this account..."
 							class="flex w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none"
 						></textarea>
+						<p class="text-sm text-muted-foreground">
+							Starts this account's note history. Add more from the account page.
+						</p>
 						{#if $errors.notes}
 							<p class="text-sm text-destructive">{$errors.notes[0]}</p>
 						{/if}

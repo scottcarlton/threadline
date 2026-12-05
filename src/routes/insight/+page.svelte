@@ -1715,43 +1715,38 @@
 														</div>
 													{/if}
 												</div>
-												{#if account.notes}
-													<div class="relative">
-														<button
-															class="ml-1 cursor-pointer rounded p-0.5 text-muted-foreground/50 transition-colors hover:text-muted-foreground"
-															title="View account notes"
-															onmouseenter={() => (hoveredNoteId = account.id)}
-															onmouseleave={() => (hoveredNoteId = null)}
-															onfocus={() => (hoveredNoteId = account.id)}
-															onblur={() => (hoveredNoteId = null)}
-														>
-															<svg
-																xmlns="http://www.w3.org/2000/svg"
-																width="14"
-																height="14"
-																viewBox="0 0 24 24"
-																fill="none"
-																stroke="currentColor"
-																stroke-width="2"
-																stroke-linecap="round"
-																stroke-linejoin="round"
+												{#if account.latestNote}
+													<TooltipProvider>
+														<Tooltip>
+															<TooltipTrigger
+																class="ml-1 cursor-pointer rounded p-0.5 text-muted-foreground/50 transition-colors hover:text-muted-foreground"
+																aria-label="View account notes"
 															>
-																<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"
-																></path>
-																<path d="M14 2v6h6"></path>
-																<line x1="16" y1="13" x2="8" y2="13"></line>
-																<line x1="16" y1="17" x2="8" y2="17"></line>
-																<line x1="10" y1="9" x2="8" y2="9"></line>
-															</svg>
-														</button>
-														{#if hoveredNoteId === account.id}
-															<div
-																class="absolute top-full left-0 z-20 mt-1 w-64 rounded-lg border bg-popover p-3 text-sm text-popover-foreground shadow-md"
-															>
-																{account.notes}
-															</div>
-														{/if}
-													</div>
+																<svg
+																	xmlns="http://www.w3.org/2000/svg"
+																	width="14"
+																	height="14"
+																	viewBox="0 0 24 24"
+																	fill="none"
+																	stroke="currentColor"
+																	stroke-width="2"
+																	stroke-linecap="round"
+																	stroke-linejoin="round"
+																>
+																	<path
+																		d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"
+																	></path>
+																	<path d="M14 2v6h6"></path>
+																	<line x1="16" y1="13" x2="8" y2="13"></line>
+																	<line x1="16" y1="17" x2="8" y2="17"></line>
+																	<line x1="10" y1="9" x2="8" y2="9"></line>
+																</svg>
+															</TooltipTrigger>
+															<TooltipContent class="w-64 p-3 text-sm whitespace-pre-wrap">
+																{account.latestNote}
+															</TooltipContent>
+														</Tooltip>
+													</TooltipProvider>
 												{/if}
 											</div>
 										</td>

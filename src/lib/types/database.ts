@@ -266,6 +266,16 @@ export interface Brand {
 	default_payment_terms: string | null;
 }
 
+export interface AccountNote {
+	id: string;
+	account_id: string;
+	organization_id: string;
+	source_org_id: string;
+	author_id: string | null;
+	body: string;
+	created_at: string;
+}
+
 export interface Account {
 	id: string;
 	organization_id: string;
@@ -282,7 +292,6 @@ export interface Account {
 	state: string | null;
 	zip: string | null;
 	country: string;
-	notes: string | null;
 	territory_id: string | null;
 	payment_preference: string | null;
 	shipping_method: string | null;

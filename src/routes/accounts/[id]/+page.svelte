@@ -19,6 +19,9 @@
 	import { SelectField } from '$lib/components/ui/select/index.js';
 	import { acceptedPaymentMethods, paymentMethodLabel } from '$lib/payment-methods';
 	import { toast } from 'svelte-sonner';
+	import { superForm } from 'sveltekit-superforms';
+	import { zod4Client } from 'sveltekit-superforms/adapters';
+	import { accountNoteSchema } from '$lib/schemas/account-note';
 	import type { Account } from '$lib/types/database.js';
 	import type { AccountHealth } from '$lib/server/account-health.js';
 	import { entityContext } from '$lib/stores/entityContext.js';
@@ -38,6 +41,35 @@
 	});
 	const canEdit = $derived(data.membership?.role !== 'guest');
 	const isBrandOrg = $derived(data.orgType === 'brand');
+
+	// Shared account notes (SCO-228)
+	const notes = $derived(data.notes ?? []);
+	// The note whose delete is in flight, so its button cannot submit twice.
+	let deletingNoteId = $state<string | null>(null);
+
+	// svelte-ignore state_referenced_locally
+	const {
+		form: noteData,
+		errors: noteErrors,
+		enhance: noteEnhance,
+		submitting: noteSubmitting
+	} = superForm(data.noteForm, {
+		id: 'account-note',
+		validators: zod4Client(accountNoteSchema),
+		validationMethod: 'onblur',
+		resetForm: true,
+		onUpdated: ({ form }) => {
+			if (form.message === 'Note added') toast.success('Note added');
+		},
+		// The action's server error is fail(500, { form, message }): the message
+		// sits beside the form, so onUpdated never sees it.
+		onResult: ({ result }) => {
+			if (result.type === 'failure' && result.status >= 500) {
+				toast.error('Could not add the note. Try again.');
+			}
+		},
+		onError: () => toast.error('Could not add the note. Try again.')
+	});
 
 	// Buyer invite dialog state
 	let showInviteDialog = $state(false);
@@ -129,7 +161,8 @@
 	const activityColors: Record<string, string> = {
 		order: 'bg-blue-50 text-blue-600',
 		appointment: 'bg-violet-50 text-violet-600',
-		email: 'bg-emerald-50 text-emerald-600'
+		email: 'bg-emerald-50 text-emerald-600',
+		note: 'bg-violet-50 text-violet-600'
 	};
 
 	const healthColors: Record<string, string> = {
@@ -283,7 +316,6 @@
 	let city = $state('');
 	let accountState = $state('');
 	let zip = $state('');
-	let notes = $state('');
 	let commissionRateOverride = $state('');
 	let orderMinimumOverride = $state('');
 	// Picker holds the chosen org-shipping-method's id locally. Only the
@@ -323,7 +355,6 @@
 		city = account.city ?? '';
 		accountState = account.state ?? '';
 		zip = account.zip ?? '';
-		notes = account.notes ?? '';
 		commissionRateOverride =
 			account.commission_rate_override === null || account.commission_rate_override === undefined
 				? ''
@@ -394,7 +425,6 @@
 				city: city || null,
 				state: accountState || null,
 				zip: zip || null,
-				notes: notes || null,
 				commission_rate_override: commissionOverride,
 				order_minimum_override: minimumOverride,
 				shipping_method: shippingMethodTextValue,
@@ -558,16 +588,6 @@
 									<Input id="zip" bind:value={zip} />
 								</div>
 							</div>
-							<div class="space-y-2">
-								<Label for="notes">Notes</Label>
-								<textarea
-									id="notes"
-									bind:value={notes}
-									rows="3"
-									class="flex w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none"
-								></textarea>
-							</div>
-
 							<div class="space-y-3 border-t pt-4">
 								<div>
 									<p class="text-sm font-medium">Order overrides</p>
@@ -678,12 +698,6 @@
 									{/if}
 								</dd>
 							</div>
-							{#if account.notes}
-								<div>
-									<dt class="text-sm font-medium text-muted-foreground">Notes</dt>
-									<dd class="mt-1 whitespace-pre-wrap">{account.notes}</dd>
-								</div>
-							{/if}
 							{#if account.commission_rate_override !== null || account.order_minimum_override !== null || account.shipping_method}
 								<div>
 									<dt class="text-sm font-medium text-muted-foreground">Order overrides</dt>
@@ -967,6 +981,121 @@
 					{/if}
 				</CardContent>
 			</Card>
+
+			<!-- Notes: shared with everyone who can open this account (SCO-228) -->
+			<div id="account-notes">
+				<Card>
+					<CardHeader>
+						<CardTitle class="text-base">Notes</CardTitle>
+					</CardHeader>
+					<CardContent>
+						{#if canEdit}
+							<form method="POST" action="?/addNote" use:noteEnhance class="mb-4 space-y-2">
+								<textarea
+									id="account-note-body"
+									name="body"
+									rows="3"
+									aria-label="Note"
+									placeholder="Add a note about this account"
+									bind:value={$noteData.body}
+									class="flex w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none"
+								></textarea>
+								{#if $noteErrors.body}
+									<p class="text-sm text-destructive">{$noteErrors.body[0]}</p>
+								{/if}
+								<div class="flex justify-end">
+									<Button type="submit" size="sm" disabled={$noteSubmitting}>Add note</Button>
+								</div>
+							</form>
+						{/if}
+
+						{#if notes.length === 0}
+							<div class="py-8 text-center">
+								<div
+									class="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-muted"
+								>
+									<svg
+										viewBox="0 0 24 24"
+										fill="currentColor"
+										xmlns="http://www.w3.org/2000/svg"
+										class="h-7 w-7 text-muted-foreground"
+										><path
+											d="M21 15L15 20.996L4.00221 21C3.4487 21 3 20.5551 3 20.0066V3.9934C3 3.44476 3.44495 3 3.9934 3H20.0066C20.5552 3 21 3.45576 21 4.00247V15ZM19 5H5V19H13V14C13 13.4872 13.386 13.0645 13.8834 13.0067L14 13L19 12.999V5ZM18.171 14.999L15 15V18.169L18.171 14.999Z"
+										/></svg
+									>
+								</div>
+								<p class="mt-3 text-sm font-medium">No notes yet</p>
+								<p class="mt-1 text-sm text-muted-foreground">
+									Visit notes, buyer preferences, follow-ups. Anyone with access to this account can
+									read them.
+								</p>
+							</div>
+						{:else}
+							<div class="space-y-1">
+								{#each notes as note (note.id)}
+									<div class="rounded-lg px-3 py-2.5">
+										<div class="flex items-center gap-2">
+											<span class="text-sm font-medium">
+												{note.authorName ?? note.sourceOrgName}
+											</span>
+											{#if note.fromOtherOrg && note.sourceOrgName && note.authorName}
+												<Badge variant="outline">{note.sourceOrgName}</Badge>
+											{/if}
+											<span class="text-sm text-muted-foreground">
+												{new Date(note.createdAt).toLocaleDateString('en-US', {
+													month: 'short',
+													day: 'numeric'
+												})}
+											</span>
+											{#if note.authorId === data.user?.id}
+												<form
+													method="POST"
+													action="?/deleteNote"
+													class="ml-auto inline-flex"
+													use:enhance={() => {
+														deletingNoteId = note.id;
+														return async ({ result, update }) => {
+															if (result.type === 'success') {
+																toast.success('Note deleted');
+																// A blank-submit error on the add form is stale once
+																// the list changes under it.
+																noteErrors.set({});
+															} else {
+																toast.error('Could not delete the note. Try again.');
+															}
+															await update();
+															deletingNoteId = null;
+														};
+													}}
+												>
+													<input type="hidden" name="id" value={note.id} />
+													<button
+														type="submit"
+														aria-label="Delete note"
+														disabled={deletingNoteId === note.id}
+														class="inline-flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:text-destructive"
+													>
+														<svg
+															class="h-4 w-4"
+															viewBox="0 0 24 24"
+															fill="currentColor"
+															xmlns="http://www.w3.org/2000/svg"
+															><path
+																d="M11.9997 10.5865L16.9495 5.63672L18.3637 7.05093L13.4139 12.0007L18.3637 16.9504L16.9495 18.3646L11.9997 13.4149L7.04996 18.3646L5.63574 16.9504L10.5855 12.0007L5.63574 7.05093L7.04996 5.63672L11.9997 10.5865Z"
+															/></svg
+														>
+													</button>
+												</form>
+											{/if}
+										</div>
+										<p class="mt-1 text-sm whitespace-pre-wrap">{note.body}</p>
+									</div>
+								{/each}
+							</div>
+						{/if}
+					</CardContent>
+				</Card>
+			</div>
 
 			<!-- Buyer Portal Access — any non-guest user (incl. sales reps) can invite / manage buyers. -->
 			{#if canEdit}
@@ -1261,22 +1390,36 @@
 								? resolve(`/orders/${item.id}`)
 								: item.type === 'appointment'
 									? resolve(`/appointments`)
-									: '#'}
+									: item.type === 'note'
+										? '#account-notes'
+										: '#'}
 							class="flex items-start gap-3 rounded-lg px-3 py-2.5 transition-colors hover:bg-muted/50"
 						>
 							<div
 								class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full {colorClass}"
 							>
-								<svg
-									xmlns="http://www.w3.org/2000/svg"
-									class="h-4 w-4"
-									fill="none"
-									viewBox="0 0 24 24"
-									stroke="currentColor"
-									stroke-width="2"
-								>
-									<path stroke-linecap="round" stroke-linejoin="round" d={iconPath} />
-								</svg>
+								{#if item.type === 'note'}
+									<svg
+										viewBox="0 0 24 24"
+										fill="currentColor"
+										xmlns="http://www.w3.org/2000/svg"
+										class="h-4 w-4"
+										><path
+											d="M21 15L15 20.996L4.00221 21C3.4487 21 3 20.5551 3 20.0066V3.9934C3 3.44476 3.44495 3 3.9934 3H20.0066C20.5552 3 21 3.45576 21 4.00247V15ZM19 5H5V19H13V14C13 13.4872 13.386 13.0645 13.8834 13.0067L14 13L19 12.999V5ZM18.171 14.999L15 15V18.169L18.171 14.999Z"
+										/></svg
+									>
+								{:else}
+									<svg
+										xmlns="http://www.w3.org/2000/svg"
+										class="h-4 w-4"
+										fill="none"
+										viewBox="0 0 24 24"
+										stroke="currentColor"
+										stroke-width="2"
+									>
+										<path stroke-linecap="round" stroke-linejoin="round" d={iconPath} />
+									</svg>
+								{/if}
 							</div>
 							<div class="min-w-0 flex-1">
 								<p class="text-sm font-medium">{item.title}</p>

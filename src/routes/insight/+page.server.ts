@@ -266,19 +266,32 @@ export const load: PageServerLoad = async ({ locals, url, depends }) => {
 	// Load active accounts for the org
 	const { data: accountRows } = await supabase
 		.from('accounts')
-		.select('id, business_name, city, state, notes, is_active')
+		.select('id, business_name, city, state, is_active, account_notes(body, created_at)')
 		.in('organization_id', orgScope)
 		.eq('is_active', true)
+		.order('created_at', { referencedTable: 'account_notes', ascending: false })
+		.limit(1, { referencedTable: 'account_notes' })
 		.order('business_name', { ascending: true });
 
-	const gridAccounts = (accountRows ?? []) as {
-		id: string;
-		business_name: string;
-		city: string | null;
-		state: string | null;
-		notes: string | null;
-		is_active: boolean;
-	}[];
+	// Notes live in the account_notes log. The grid shows the newest one; the
+	// embed is already ordered and limited to it, and the reduce below stays as
+	// a safety net.
+	const gridAccounts = (
+		(accountRows ?? []) as unknown as {
+			id: string;
+			business_name: string;
+			city: string | null;
+			state: string | null;
+			is_active: boolean;
+			account_notes: { body: string; created_at: string }[] | null;
+		}[]
+	).map(({ account_notes, ...account }) => {
+		const newest = (account_notes ?? []).reduce<{ body: string; created_at: string } | null>(
+			(latest, note) => (!latest || note.created_at > latest.created_at ? note : latest),
+			null
+		);
+		return { ...account, latestNote: newest?.body ?? null };
+	});
 
 	// Load aggregated order totals grouped by account_id, delivery_id, order_year
 	// for the selected year and prior year

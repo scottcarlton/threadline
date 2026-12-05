@@ -3,69 +3,46 @@ import type { Actions, PageServerLoad } from './$types';
 import { computeAccountHealth } from '$lib/server/account-health.js';
 import { supabaseAdmin } from '$lib/server/supabase.js';
 import { isPaymentPreferenceCode } from '$lib/payment-methods';
+import { resolveAccountAccess } from '$lib/server/accounts/account-access';
 import { getNxBlsrBrandOrgIds, isNxBlsr } from '$lib/server/nx-blsr';
+import { message, superValidate } from 'sveltekit-superforms';
+import { zod4 } from 'sveltekit-superforms/adapters';
+import { accountNoteSchema } from '$lib/schemas/account-note';
+import {
+	addAccountNote,
+	deleteAccountNote,
+	loadAccountNotes
+} from '$lib/server/accounts/account-notes';
+
+// Nx-BLSR: own-org set unions every brand-org the user is a sales-role
+// member of. Everyone else uses the active organization.
+function ownOrgIdsFor(locals: App.Locals, organizationId: string): string[] {
+	const brandOrgIds = getNxBlsrBrandOrgIds(locals.allMemberships);
+	return isNxBlsr(brandOrgIds) ? brandOrgIds : [organizationId];
+}
 
 export const load: PageServerLoad = async ({ locals, params, depends }) => {
 	depends('data:accounts');
 	if (locals.isBuyer) throw redirect(303, '/dashboard');
-	const { organization, allMemberships } = locals;
+	const { organization } = locals;
 	if (!organization) throw error(404, 'Organization not found');
 
 	// Nx-BLSR: own-org set unions every brand-org the user is a sales-role
 	// member of. The detail-page gate accepts an account whose org_id is in
 	// that union, even if the active organization context is a different one
 	// of those brand-orgs.
-	const brandOrgIds = getNxBlsrBrandOrgIds(allMemberships);
-	const nxBlsr = isNxBlsr(brandOrgIds);
-	const ownOrgIds = nxBlsr ? brandOrgIds : [organization.id];
+	const ownOrgIds = ownOrgIdsFor(locals, organization.id);
 	const ownOrgIdSet = new Set(ownOrgIds);
 
-	// Load the account via admin, then enforce visibility in app code:
-	// the account's org must be in the viewer's own-org set OR an active
-	// connection from any of those orgs.
-	const { data: preAccount } = await supabaseAdmin
-		.from('accounts')
-		.select('id, organization_id')
-		.eq('id', params.id)
-		.maybeSingle();
-
-	if (!preAccount) throw error(404, 'Account not found');
-
-	if (!ownOrgIdSet.has(preAccount.organization_id)) {
-		const isBrandOrg = locals.orgType === 'brand';
-		if (isBrandOrg) {
-			// Brand orgs only see rep accounts explicitly linked via federated_account_links
-			const { data: link } = await supabaseAdmin
-				.from('federated_account_links')
-				.select('id')
-				.eq('account_id', preAccount.id)
-				.in('target_org_id', ownOrgIds)
-				.maybeSingle();
-			if (!link) throw error(404, 'Account not found');
-		} else {
-			// Rep orgs see all accounts from connected brand orgs (implicit)
-			const orFilter = ownOrgIds
-				.flatMap((id) => [
-					`and(rep_org_id.eq.${id},brand_org_id.eq.${preAccount.organization_id})`,
-					`and(brand_org_id.eq.${id},rep_org_id.eq.${preAccount.organization_id})`
-				])
-				.join(',');
-			const { data: conn } = await supabaseAdmin
-				.from('org_connections')
-				.select('id')
-				.eq('status', 'active')
-				.or(orFilter)
-				.maybeSingle();
-			if (!conn) throw error(404, 'Account not found');
-		}
-	}
+	const access = await resolveAccountAccess(params.id, ownOrgIds, locals.orgType);
+	if (!access) throw error(404, 'Account not found');
 
 	const supabase = supabaseAdmin;
 
 	// Brand orgs viewing a federated (rep-owned) account should only see
 	// orders for their own brands, not orders for other brands the rep carries.
 	const isBrandOrg = locals.orgType === 'brand';
-	const isFederatedAccount = !ownOrgIdSet.has(preAccount.organization_id);
+	const isFederatedAccount = !access.isOwnOrg;
 	let brandScopeIds: string[] | null = null;
 	if (isBrandOrg && isFederatedAccount) {
 		const { data: ownBrands } = await supabaseAdmin
@@ -262,6 +239,22 @@ export const load: PageServerLoad = async ({ locals, params, depends }) => {
 		});
 	}
 
+	const [notes, noteForm] = await Promise.all([
+		loadAccountNotes(params.id, ownOrgIds),
+		superValidate(zod4(accountNoteSchema))
+	]);
+
+	for (const n of notes) {
+		const by = n.authorName ?? n.sourceOrgName;
+		activity.push({
+			type: 'note',
+			id: n.id,
+			title: 'Account note added',
+			subtitle: by ? `By ${by}` : null,
+			date: n.createdAt
+		});
+	}
+
 	activity.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
 
 	const canEditAccount = ownOrgIdSet.has(account.organization_id);
@@ -274,6 +267,8 @@ export const load: PageServerLoad = async ({ locals, params, depends }) => {
 
 	return {
 		account,
+		notes,
+		noteForm,
 		brandSummaries,
 		accountHealth: health,
 		buyerUsers: buyerUsers ?? [],
@@ -331,6 +326,56 @@ function pickLocationFields(fd: FormData): LocationPatch | { error: string } {
 }
 
 export const actions: Actions = {
+	addNote: async ({ request, locals, params }) => {
+		const { user, organization } = locals;
+		if (!user || !organization) return fail(401, { message: 'Not authenticated' });
+		if (locals.isBuyer || locals.membership?.role === 'guest') {
+			return fail(403, { message: 'Not allowed' });
+		}
+		const access = await resolveAccountAccess(
+			params.id,
+			ownOrgIdsFor(locals, organization.id),
+			locals.orgType
+		);
+		if (!access) return fail(404, { message: 'Account not found' });
+
+		const form = await superValidate(request, zod4(accountNoteSchema));
+		if (!form.valid) return fail(400, { form });
+
+		const result = await addAccountNote({
+			accountId: access.accountId,
+			authorId: user.id,
+			sourceOrgId: access.viaOrgId,
+			body: form.data.body
+		});
+		if (!result.ok) {
+			return fail(500, { form, message: 'Could not add the note. Try again.' });
+		}
+		return message(form, 'Note added');
+	},
+
+	deleteNote: async ({ request, locals, params }) => {
+		const { user, organization } = locals;
+		if (!user || !organization) return fail(401, { message: 'Not authenticated' });
+		if (locals.isBuyer || locals.membership?.role === 'guest') {
+			return fail(403, { message: 'Not allowed' });
+		}
+		const access = await resolveAccountAccess(
+			params.id,
+			ownOrgIdsFor(locals, organization.id),
+			locals.orgType
+		);
+		if (!access) return fail(404, { message: 'Account not found' });
+
+		const fd = await request.formData();
+		const noteId = (fd.get('id') ?? '').toString();
+		if (!noteId) return fail(400, { message: 'Missing id' });
+
+		const result = await deleteAccountNote(noteId, access.accountId, user.id);
+		if (!result.ok) return fail(404, { message: 'Note not found' });
+		return { deleted: true };
+	},
+
 	addLocation: async ({ request, locals, params }) => {
 		const { supabase, organization } = locals;
 		if (!organization) return fail(401, { message: 'Not authenticated' });
