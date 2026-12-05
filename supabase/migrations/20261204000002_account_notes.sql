@@ -258,6 +258,10 @@ grant execute on function public.create_account_with_locations(uuid, uuid, jsonb
   to authenticated, service_role;
 
 -- ============================================================
--- Drop the old column
+-- accounts.notes stays for now
 -- ============================================================
-alter table public.accounts drop column notes;
+-- The column is not dropped here. Code deployed before this migration still
+-- reads and writes it, so dropping it in the same release would break that
+-- code mid-deploy. Nothing in the new code reads or writes it. A follow-up
+-- migration, run after this release is deployed, re-backfills any rows whose
+-- accounts.notes changed since this backfill and then drops the column.
