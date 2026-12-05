@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { executeToolCall } from './ai-tools.js';
+import { executeToolCall, shapeAccountNotes } from './ai-tools.js';
 
 type MockRow = Record<string, unknown>;
 
@@ -12,10 +12,12 @@ type SelectCall = {
 type FromState = {
 	rows: MockRow[];
 	inserted: MockRow[];
+	noteInserts: MockRow[];
+	noteInsertError: { message: string } | null;
 	selectCalls: SelectCall[];
 };
 
-function buildQuery(state: FromState) {
+function buildQuery(state: FromState, table: string) {
 	let current: SelectCall = { filters: [] };
 
 	const chain: Record<string, unknown> = {
@@ -48,6 +50,11 @@ function buildQuery(state: FromState) {
 			return { data: last, error: null };
 		},
 		insert(row: MockRow | MockRow[]) {
+			if (table === 'account_notes') {
+				const notes = Array.isArray(row) ? row : [row];
+				state.noteInserts.push(...notes);
+				return Promise.resolve({ data: null, error: state.noteInsertError });
+			}
 			const toInsert = Array.isArray(row) ? row : [row];
 			for (const r of toInsert) {
 				state.inserted.push({ id: `acc-${state.inserted.length + 1}`, is_active: true, ...r });
@@ -70,11 +77,17 @@ function findMatching(rows: MockRow[], filters: SelectCall['filters']) {
 	return match ?? null;
 }
 
-function makeCtx(rows: MockRow[]) {
-	const state: FromState = { rows, inserted: [], selectCalls: [] };
+function makeCtx(rows: MockRow[], opts: { noteInsertError?: { message: string } } = {}) {
+	const state: FromState = {
+		rows,
+		inserted: [],
+		noteInserts: [],
+		noteInsertError: opts.noteInsertError ?? null,
+		selectCalls: []
+	};
 	const supabase = {
-		from() {
-			return buildQuery(state);
+		from(table: string) {
+			return buildQuery(state, table);
 		}
 	} as unknown as import('@supabase/supabase-js').SupabaseClient;
 
@@ -205,5 +218,125 @@ describe('create_account dedupe', () => {
 		expect(result.success).toBe(false);
 		expect(state.selectCalls).toHaveLength(0);
 		expect(state.inserted).toHaveLength(0);
+	});
+});
+
+describe('create_account first note', () => {
+	it('does not send notes in the accounts insert and writes the note to account_notes', async () => {
+		const { ctx, state } = makeCtx([]);
+
+		const result = await executeToolCall(
+			'create_account',
+			{ business_name: 'New Shop', notes: '  Prefers early ship windows.  ' },
+			ctx
+		);
+
+		expect(result.success).toBe(true);
+		expect(state.inserted).toHaveLength(1);
+		expect(state.inserted[0]).not.toHaveProperty('notes');
+		expect(state.noteInserts).toEqual([
+			{
+				account_id: 'acc-1',
+				author_id: 'user-1',
+				source_org_id: 'org-1',
+				body: 'Prefers early ship windows.'
+			}
+		]);
+		expect((result.data as Record<string, unknown>).note_saved).toBe(true);
+	});
+
+	it('skips the note insert when no notes are given', async () => {
+		const { ctx, state } = makeCtx([]);
+
+		const result = await executeToolCall('create_account', { business_name: 'New Shop' }, ctx);
+
+		expect(result.success).toBe(true);
+		expect(state.noteInserts).toHaveLength(0);
+		expect((result.data as Record<string, unknown>).note_saved).toBeUndefined();
+	});
+
+	it('skips the note insert when notes are whitespace only', async () => {
+		const { ctx, state } = makeCtx([]);
+
+		await executeToolCall('create_account', { business_name: 'New Shop', notes: '   ' }, ctx);
+
+		expect(state.noteInserts).toHaveLength(0);
+	});
+
+	it('still succeeds with note_saved=false when the note insert fails', async () => {
+		const { ctx, state } = makeCtx([], { noteInsertError: { message: 'rls denied' } });
+
+		const result = await executeToolCall(
+			'create_account',
+			{ business_name: 'New Shop', notes: 'Pays net 30.' },
+			ctx
+		);
+
+		expect(result.success).toBe(true);
+		expect(state.inserted).toHaveLength(1);
+		expect(state.noteInserts).toHaveLength(1);
+		expect((result.data as Record<string, unknown>).note_saved).toBe(false);
+	});
+
+	it('does not insert a note when the account already exists', async () => {
+		const { ctx, state } = makeCtx([
+			{
+				id: 'acc-existing',
+				business_name: 'Bloom Boutique',
+				organization_id: 'org-1',
+				is_active: true
+			}
+		]);
+
+		const result = await executeToolCall(
+			'create_account',
+			{ business_name: 'Bloom Boutique', notes: 'Pays net 30.' },
+			ctx
+		);
+
+		expect((result.data as Record<string, unknown>).already_exists).toBe(true);
+		expect(state.noteInserts).toHaveLength(0);
+	});
+});
+
+describe('shapeAccountNotes', () => {
+	it('replaces the account_notes embed with notes, newest first', () => {
+		const row = {
+			id: 'acc-1',
+			account_notes: [
+				{ body: 'old', created_at: '2024-01-01T00:00:00+00:00', id: 'n1' },
+				{ body: 'newest', created_at: '2024-03-01T00:00:00+00:00', id: 'n3' },
+				{ body: 'middle', created_at: '2024-02-01T00:00:00+00:00', id: 'n2' }
+			]
+		};
+
+		const shaped = shapeAccountNotes(row);
+
+		expect(shaped).not.toHaveProperty('account_notes');
+		expect(shaped.id).toBe('acc-1');
+		expect(shaped.notes).toEqual([
+			{ body: 'newest', created_at: '2024-03-01T00:00:00+00:00' },
+			{ body: 'middle', created_at: '2024-02-01T00:00:00+00:00' },
+			{ body: 'old', created_at: '2024-01-01T00:00:00+00:00' }
+		]);
+	});
+
+	it('caps notes at 5', () => {
+		const account_notes = Array.from({ length: 7 }, (_, i) => ({
+			body: `note ${i}`,
+			created_at: `2024-01-0${i + 1}T00:00:00+00:00`
+		}));
+
+		const shaped = shapeAccountNotes({ id: 'acc-1', account_notes });
+
+		expect(shaped.notes).toHaveLength(5);
+		expect((shaped.notes as Array<{ body: string }>)[0].body).toBe('note 6');
+		expect((shaped.notes as Array<{ body: string }>)[4].body).toBe('note 2');
+	});
+
+	it('returns an empty array when the embed is empty or missing', () => {
+		expect(shapeAccountNotes({ id: 'a', account_notes: [] }).notes).toEqual([]);
+		expect(shapeAccountNotes({ id: 'a', account_notes: null }).notes).toEqual([]);
+		expect(shapeAccountNotes({ id: 'a' }).notes).toEqual([]);
 	});
 });

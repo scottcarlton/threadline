@@ -36,7 +36,12 @@
 						"city": "Santa Barbara",
 						"state": "CA",
 						"country": "US",
-						"notes": "Prefers early-February ship windows. Pays net 30.",
+						"notes": [
+							{
+								"body": "Prefers early-February ship windows. Pays net 30.",
+								"created_at": "2024-02-12T18:04:00+00:00"
+							}
+						],
 						"territory_id": "t-1",
 						"is_active": true,
 						"archived_at": null,
