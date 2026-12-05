@@ -44,6 +44,8 @@
 
 	// Shared account notes (SCO-228)
 	const notes = $derived(data.notes ?? []);
+	// The note whose delete is in flight, so its button cannot submit twice.
+	let deletingNoteId = $state<string | null>(null);
 
 	// svelte-ignore state_referenced_locally
 	const {
@@ -1036,7 +1038,7 @@
 											<span class="text-sm font-medium">
 												{note.authorName ?? note.sourceOrgName}
 											</span>
-											{#if note.fromOtherOrg && note.sourceOrgName}
+											{#if note.fromOtherOrg && note.sourceOrgName && note.authorName}
 												<Badge variant="outline">{note.sourceOrgName}</Badge>
 											{/if}
 											<span class="text-sm text-muted-foreground">
@@ -1050,36 +1052,38 @@
 													method="POST"
 													action="?/deleteNote"
 													class="ml-auto inline-flex"
-													use:enhance={() =>
-														async ({ result, update }) => {
+													use:enhance={() => {
+														deletingNoteId = note.id;
+														return async ({ result, update }) => {
 															if (result.type === 'success') {
 																toast.success('Note deleted');
+																// A blank-submit error on the add form is stale once
+																// the list changes under it.
+																noteErrors.set({});
 															} else {
 																toast.error('Could not delete the note. Try again.');
 															}
 															await update();
-														}}
+															deletingNoteId = null;
+														};
+													}}
 												>
 													<input type="hidden" name="id" value={note.id} />
 													<button
 														type="submit"
 														aria-label="Delete note"
-														class="text-muted-foreground transition-colors hover:text-destructive"
+														disabled={deletingNoteId === note.id}
+														class="inline-flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:text-destructive"
 													>
 														<svg
-															xmlns="http://www.w3.org/2000/svg"
-															class="h-3.5 w-3.5"
-															fill="none"
+															class="h-4 w-4"
 															viewBox="0 0 24 24"
-															stroke="currentColor"
-															stroke-width="2"
+															fill="currentColor"
+															xmlns="http://www.w3.org/2000/svg"
+															><path
+																d="M11.9997 10.5865L16.9495 5.63672L18.3637 7.05093L13.4139 12.0007L18.3637 16.9504L16.9495 18.3646L11.9997 13.4149L7.04996 18.3646L5.63574 16.9504L10.5855 12.0007L5.63574 7.05093L7.04996 5.63672L11.9997 10.5865Z"
+															/></svg
 														>
-															<path
-																stroke-linecap="round"
-																stroke-linejoin="round"
-																d="M6 18L18 6M6 6l12 12"
-															/>
-														</svg>
 													</button>
 												</form>
 											{/if}
